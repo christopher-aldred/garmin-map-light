@@ -11,7 +11,7 @@ An offline map with turn-by-turn directions for the Garmin Venu Sq 2 and Forerun
 
 On the Forerunner 965 the buttons work too: up and down move through the routes and **Get route**, and START picks. On the map, up and down change screen and START zooms.
 
-To set off at once, search for a place on the page and tap it, or tap a route already in the list, then choose walk, run or bike. The route to a place begins where your phone is. Open Map Nav on the watch, on the first page or the QR code, and it loads the route, buzzes and starts recording with directions. This works for 10 minutes after you choose, and not while another walk is being recorded. A new search replaces the last searched route on the watch. The search text and your position go to OpenStreetMap's search and to the FOSSGIS route planner.
+To set off at once, search for a place on the page and tap it, or tap a route already in the list, then choose walk, run or bike. The route to a place begins where your phone is. Open Map Nav on the watch, on the first page or the QR code, and it loads the route, buzzes and starts recording with directions. This works for 10 minutes after you choose, and not while another walk is being recorded. The line follows the middle of the road on the map, not the pavement beside it. A new search replaces the last searched route on the watch. The search text and your position go to OpenStreetMap's search and to the FOSSGIS route planner.
 
 To open the settings on the Forerunner 965, hold UP, on the first page or during a walk. On the Venu Sq 2, tap the gear on the first page; during a walk, press back and pick **Settings**. Holding its bottom button during a walk opens them too.
 

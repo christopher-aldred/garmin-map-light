@@ -62,11 +62,22 @@ export const ROADS = new Set(
   ),
 );
 const STREAMS = new Set(["river", "stream", "canal"]);
-const CLUTTER = new Set(
-  "sidewalk crossing traffic_island link driveway parking_aisle drive-through".split(
-    " ",
-  ),
-);
+const PAVEMENTS = new Set(["sidewalk", "crossing", "traffic_island"]);
+const SHORT_WAYS = new Set([
+  "link",
+  "driveway",
+  "parking_aisle",
+  "drive-through",
+]);
+const SAME_LINE = 1;
+const SMALLEST_CELL = 20;
+
+export const isPavement = (tags: Record<string, string>) =>
+  PAVEMENTS.has(tags.footway);
+const isClutter = (tags: Record<string, string>) =>
+  isPavement(tags) ||
+  SHORT_WAYS.has(tags.footway) ||
+  SHORT_WAYS.has(tags.service);
 
 export function readGpx(xml: string): LatLon[] {
   const read = (tag: string) =>
@@ -127,16 +138,48 @@ function nearestOnSegment(point: Point, a: Point, b: Point): Point {
 }
 
 export function nearestOnLine(point: Point, line: Point[]) {
-  let best = { off: Infinity, along: 0 };
+  let best = { off: Infinity, along: 0, at: line[0] };
   let along = 0;
   for (let i = 1; i < line.length; i++) {
     const nearest = nearestOnSegment(point, line[i - 1], line[i]);
     const off = distance(point, nearest);
     if (off < best.off)
-      best = { off, along: along + distance(line[i - 1], nearest) };
+      best = {
+        off,
+        along: along + distance(line[i - 1], nearest),
+        at: nearest,
+      };
     along += distance(line[i - 1], line[i]);
   }
   return best;
+}
+
+export function nearLine(line: Point[], reach: number) {
+  const size = Math.max(reach, SMALLEST_CELL);
+  const key = (x: number, y: number) => `${x},${y}`;
+  const cells = new Set<string>();
+  const add = ([x, y]: Point) => {
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++)
+        cells.add(key(Math.floor(x / size) + i, Math.floor(y / size) + j));
+  };
+  line.forEach((point, i) => {
+    const last = line[Math.max(0, i - 1)];
+    const steps = Math.ceil(distance(last, point) / size);
+    for (let step = 1; step < steps; step++)
+      add([
+        last[0] + (step / steps) * (point[0] - last[0]),
+        last[1] + (step / steps) * (point[1] - last[1]),
+      ]);
+    add(point);
+  });
+  return (point: Point) => {
+    const [x, y] = point;
+    return (
+      cells.has(key(Math.floor(x / size), Math.floor(y / size))) &&
+      nearestOnLine(point, line).off <= reach
+    );
+  };
 }
 
 function pointAt(line: Point[], target: number): Point {
@@ -171,6 +214,52 @@ export function simplify(line: Point[], tolerance: number): Point[] {
     ...simplify(line.slice(0, split + 1), tolerance).slice(0, -1),
     ...simplify(line.slice(split), tolerance),
   ];
+}
+
+function routeBetween(from: number, to: number, route: Point[]): Point[] {
+  let along = 0;
+  const passed: Point[] = [];
+  route.forEach((point, i) => {
+    along += distance(route[Math.max(0, i - 1)], point);
+    if (along > Math.min(from, to) && along < Math.max(from, to))
+      passed.push(point);
+  });
+  return from > to ? passed.reverse() : passed;
+}
+
+function simplifyAlong(
+  ids: number[],
+  nodes: Map<number, Point>,
+  followed: Set<number>,
+  route: Point[],
+  tolerance: number,
+): Point[] {
+  const line = placeNodes(ids, nodes);
+  const simple: Point[] = [];
+  let piece: Point[] = [];
+  const finish = (limit: number) => {
+    simple.push(...simplify(piece, limit).slice(0, -1));
+    piece = piece.slice(-1);
+  };
+  line.forEach((point, i) => {
+    if (!followed.has(ids[i])) {
+      piece.push(point);
+      return;
+    }
+    const { at, along } = nearestOnLine(point, route);
+    if (!followed.has(ids[i - 1])) {
+      piece.push(at);
+      finish(tolerance);
+    } else {
+      const before = nearestOnLine(line[i - 1], route).along;
+      const length = distance(line[i - 1], point);
+      if (Math.abs(along - before) <= length + tolerance)
+        piece.push(...routeBetween(before, along, route));
+      piece.push(at);
+    }
+    if (!followed.has(ids[i + 1])) finish(SAME_LINE / 2);
+  });
+  return [...simple, ...simplify(piece, tolerance)];
 }
 
 function clipPolygon(polygon: Point[], bounds: Bounds): Point[] {
@@ -289,12 +378,10 @@ function withBounds(points: Point[]): number[] {
   ];
 }
 
-function packLine(line: Point[], bounds: Bounds, tolerance: number) {
-  return clipLine(line, bounds).flatMap((piece) => chunkLine(piece, tolerance));
-}
+export const chunkLine = (line: Point[], tolerance: number) =>
+  cutLine(simplify(line, tolerance));
 
-export function chunkLine(line: Point[], tolerance: number): number[][] {
-  const simple = simplify(line, tolerance);
+function cutLine(simple: Point[]): number[][] {
   const chunks: number[][] = [];
   for (let i = 0; i < simple.length - 1; i += LINE_CHUNK - 1)
     chunks.push(withBounds(simple.slice(i, i + LINE_CHUNK)));
@@ -374,6 +461,25 @@ export function offRoute(line: number[], route: Point[]): number {
   return off;
 }
 
+function boundsOf(line: Point[]): Bounds {
+  const box = {
+    minX: Infinity,
+    minY: Infinity,
+    maxX: -Infinity,
+    maxY: -Infinity,
+  };
+  for (const [x, y] of line) {
+    box.minX = Math.min(box.minX, x);
+    box.minY = Math.min(box.minY, y);
+    box.maxX = Math.max(box.maxX, x);
+    box.maxY = Math.max(box.maxY, y);
+  }
+  return box;
+}
+
+const offBounds = ([x, y]: Point, { minX, minY, maxX, maxY }: Bounds) =>
+  Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minY - y, 0, y - maxY));
+
 type Way = { nodes: number[]; line: Point[]; tags: Record<string, string> };
 
 function findTurns(route: Point[], ways: Way[]): number[] {
@@ -388,10 +494,10 @@ function findTurns(route: Point[], ways: Way[]): number[] {
       branches.set(node, seen);
     });
 
+  const isNear = nearLine(route, JUNCTION_REACH);
   const junctions = [...branches.values()]
-    .filter(({ count }) => count >= 3)
+    .filter(({ at, count }) => count >= 3 && isNear(at))
     .map(({ at }) => nearestOnLine(at, route))
-    .filter(({ off }) => off <= JUNCTION_REACH)
     .map(({ along }) => ({ along, bend: bendAt(route, along, JUNCTION_REACH) }))
     .filter(({ bend }) => Math.abs(bend) >= TURN_DEGREES);
 
@@ -418,10 +524,12 @@ function findTurns(route: Point[], ways: Way[]): number[] {
     else if (Math.abs(turn.bend) > Math.abs(last.bend))
       turns[turns.length - 1] = turn;
   }
+  const boxed = walkable.map((way) => ({ way, box: boundsOf(way.line) }));
   return turns.flatMap(({ along, bend }) => {
     const after = pointAt(route, along + TURN_SPACING);
-    const onto = walkable.reduce<{ off: number; way?: Way }>(
-      (best, way) => {
+    const onto = boxed.reduce<{ off: number; way?: Way }>(
+      (best, { way, box }) => {
+        if (offBounds(after, box) >= best.off) return best;
         const { off } = nearestOnLine(after, way.line);
         return off < best.off ? { off, way } : best;
       },
@@ -510,17 +618,29 @@ export function makeRoutePack(
   const isWood = (tags: Record<string, string>) =>
     tags.natural === "wood" || tags.landuse === "forest";
 
-  const isClutter = (tags: Record<string, string>) =>
-    CLUTTER.has(tags.footway) || CLUTTER.has(tags.service);
+  const isNear = nearLine(fullRoute, SAME_LINE);
+  const followed = new Set<number>();
+  for (const { nodes: ids, line, tags } of ways)
+    if (ROADS.has(tags.highway) || PATHS.has(tags.highway))
+      ids.forEach((id, i) => {
+        if (isNear(line[i])) followed.add(id);
+      });
+  const isHidden = ({ nodes: ids, tags }: (typeof ways)[number]) =>
+    isClutter(tags) &&
+    !ids.some((id, i) => followed.has(id) && followed.has(ids[i + 1]));
+  const shown = ways.filter((way) => !isHidden(way));
 
-  const layersAt = (tolerance: number, reach: number): Layers => {
+  const layersAt = (
+    route: Point[],
+    tolerance: number,
+    reach: number,
+  ): Layers => {
     const lines = (wanted: (tags: Record<string, string>) => boolean) =>
       joinWays(
-        ways
-          .filter(({ tags }) => wanted(tags) && !isClutter(tags))
-          .map(({ nodes: ids }) => ids),
+        shown.filter(({ tags }) => wanted(tags)).map(({ nodes: ids }) => ids),
       )
-        .flatMap((ids) => packLine(toLine(ids), bounds, tolerance))
+        .map((ids) => simplifyAlong(ids, nodes, followed, route, tolerance))
+        .flatMap((line) => clipLine(line, bounds).flatMap(cutLine))
         .filter((line) => offRoute(line, outline) <= reach);
     const polygons = (wanted: (tags: Record<string, string>) => boolean) =>
       closed
@@ -545,7 +665,7 @@ export function makeRoutePack(
       route: route.flat(),
       turns: findTurns(route, ways),
       heights,
-      ...layersAt(tolerance, reach),
+      ...layersAt(route, tolerance, reach),
     };
   };
 

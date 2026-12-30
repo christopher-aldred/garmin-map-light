@@ -1,5 +1,7 @@
 import {
   distance,
+  isPavement,
+  nearLine,
   PATHS,
   projection,
   ROADS,
@@ -17,6 +19,7 @@ type Network = {
 type Candidate = { at: Point; node: number | null; cost: number };
 type Trace = { metres: number; nodes: number[] };
 
+const ROAD_WIDTH = 8;
 const NODE_SPACING = 12;
 const REACH = 3;
 const MAX_CANDIDATES = 6;
@@ -28,6 +31,7 @@ const ALLOWED = new Set(["yes", "designated", "permissive"]);
 
 function isWalkable(tags: Record<string, string>) {
   if (!PATHS.has(tags.highway) && !ROADS.has(tags.highway)) return false;
+  if (isPavement(tags)) return false;
   if (NO_WALKING.has(tags.highway) || tags.foot === "no") return false;
   const isClosed = tags.access === "no" || tags.access === "private";
   return !isClosed || ALLOWED.has(tags.foot);
@@ -36,6 +40,7 @@ function isWalkable(tags: Record<string, string>) {
 function buildNetwork(
   elements: OsmElement[],
   toMetres: (point: LatLon) => Point,
+  isAllowed: (point: Point) => boolean,
 ): Network {
   const places = new Map<number, Point>();
   for (const { type, id, lat, lon } of elements)
@@ -49,6 +54,7 @@ function buildNetwork(
     return network.at.push(at) - 1;
   };
   const link = (from: number, to: number) => {
+    if (![from, to].every((node) => isAllowed(network.at[node]))) return;
     const metres = distance(network.at[from], network.at[to]);
     network.links[from].push({ to, metres });
     network.links[to].push({ to: from, metres });
@@ -109,11 +115,37 @@ export function sampleLine(line: Point[], spacing: number): Point[] {
   return samples;
 }
 
-function findCandidates(network: Network, point: Point, slack: number) {
+function nodeFinder({ at }: Network, reach: number) {
+  const cells = new Map<string, number[]>();
+  const cellOf = ([x, y]: Point) => [
+    Math.floor(x / reach),
+    Math.floor(y / reach),
+  ];
+  at.forEach((point, node) => {
+    const key = cellOf(point).join();
+    const cell = cells.get(key);
+    if (cell) cell.push(node);
+    else cells.set(key, [node]);
+  });
+  return (point: Point) => {
+    const [column, row] = cellOf(point);
+    const around = [-1, 0, 1].flatMap((i) =>
+      [-1, 0, 1].flatMap((j) => cells.get(`${column + i},${row + j}`) ?? []),
+    );
+    return around.sort((a, b) => a - b);
+  };
+}
+
+function findCandidates(
+  network: Network,
+  nodes: number[],
+  point: Point,
+  slack: number,
+) {
   const nearest = new Map<number, Candidate>();
-  network.at.forEach((at, node) => {
+  nodes.forEach((node) => {
+    const at = network.at[node];
     const [dx, dy] = [at[0] - point[0], at[1] - point[1]];
-    if (Math.abs(dx) > slack * REACH || Math.abs(dy) > slack * REACH) return;
     const off = Math.hypot(dx, dy);
     if (off > slack * REACH) return;
     const cost = (off / slack) ** 2 / 2;
@@ -189,18 +221,31 @@ function removeSpurs(line: Point[], longest: number): Point[] {
   return kept;
 }
 
+export function moveToRoads(route: LatLon[], elements: OsmElement[]) {
+  const { toMetres } = projection(route[0]);
+  const isNear = nearLine(route.map(toMetres), ROAD_WIDTH * REACH);
+  return snapToPaths(route, elements, ROAD_WIDTH, isNear);
+}
+
 export function snapToPaths(
   drawn: LatLon[],
   elements: OsmElement[],
   slack: number,
+  isAllowed: (point: Point) => boolean = () => true,
 ): LatLon[] {
   const { toMetres, toDegrees } = projection(drawn[0]);
-  const network = buildNetwork(elements, toMetres);
+  const network = buildNetwork(elements, toMetres, isAllowed);
   const samples = sampleLine(drawn.map(toMetres), slack * 2.5);
+  const nodesNear = nodeFinder(network, slack * REACH);
   type Step = Candidate & { total: number; before: number; via: Point[] };
   const steps: Step[][] = [];
   for (const sample of samples) {
-    const candidates = findCandidates(network, sample, slack);
+    const candidates = findCandidates(
+      network,
+      nodesNear(sample),
+      sample,
+      slack,
+    );
     const previous = steps[steps.length - 1];
     if (!previous) {
       steps.push(

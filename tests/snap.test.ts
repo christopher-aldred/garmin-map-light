@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { cellsAround, makeMapStore, type Box } from "../lib/map-cells.js";
-import { projection, type OsmElement, type Point } from "../lib/route-pack.js";
-import { snapToPaths } from "../lib/snap.js";
+import {
+  makeRoutePack,
+  nearestOnLine,
+  projection,
+  type OsmElement,
+  type Point,
+} from "../lib/route-pack.js";
+import { moveToRoads, sampleLine, snapToPaths } from "../lib/snap.js";
 
 const { toDegrees, toMetres } = projection({ lat: 53, lon: -1.6 });
 
@@ -40,6 +46,11 @@ function snap(drawn: Point[], map: OsmElement[]) {
   });
 }
 
+const pairs = (flat: number[]) =>
+  Array.from({ length: flat.length / 2 }, (_, i): Point => [
+    flat[i * 2],
+    flat[i * 2 + 1],
+  ]);
 const wobble = (points: Point[]) =>
   points.map(([x, y], i): Point => [x + (i % 2 ? 9 : -8), y + (i % 3) * 5 - 5]);
 const between = (a: Point, b: Point): Point[] =>
@@ -65,6 +76,54 @@ const crossroads = mapOf(
     tags: { highway: "residential" },
   },
 );
+
+describe("snapping a planned route", () => {
+  it("moves it from the pavement to the road and its map line", () => {
+    const road: Point[] = [
+      [0, 0],
+      [60, 9],
+      [120, 0],
+      [200, 14],
+      [300, 0],
+    ];
+    const pavement = road.map(([x, y]): Point => [x, y + 7]);
+    const map = mapOf(
+      { points: road, tags: { highway: "residential" } },
+      {
+        points: pavement,
+        tags: { highway: "footway", footway: "sidewalk" },
+      },
+    );
+    const line = moveToRoads(pavement.map(toDegrees), map);
+    const near = line.map((at) => nearestOnLine(toMetres(at), road).off);
+    expect(Math.max(...near)).toBeLessThan(0.1);
+    const { route, roads, paths } = makeRoutePack("Walk", line, map);
+    expect(paths).toEqual([]);
+    const drawn = roads.map((flat) => pairs(flat.slice(4)));
+    for (const point of sampleLine(pairs(route), 2))
+      expect(
+        Math.min(...drawn.map((piece) => nearestOnLine(point, piece).off)),
+      ).toBeLessThan(1);
+  });
+
+  it("stays beside the plan instead of taking the road round a square", () => {
+    const planned = between([0, 0], [200, 0]);
+    const map = mapOf({
+      points: [
+        [0, 0],
+        [40, 0],
+        [40, 50],
+        [100, 50],
+        [100, 0],
+        [200, 0],
+      ],
+      tags: { highway: "residential" },
+    });
+    const line = moveToRoads(planned.map(toDegrees), map).map(toMetres);
+    const strays = line.map((point) => nearestOnLine(point, planned).off);
+    expect(Math.max(...strays)).toBeLessThan(25);
+  });
+});
 
 describe("snapping a drawn line", () => {
   it("follows the paths and takes the drawn turn at a junction", () => {

@@ -1,3 +1,4 @@
+import { moveToRoads } from "../lib/snap.js";
 import { cachedMap } from "./osm.js";
 import { metresClimbed } from "../lib/heights.js";
 import { loadHeights, loadRelief } from "./terrain.js";
@@ -177,13 +178,14 @@ async function send(name: string, points: LatLon[], live = false) {
     cachedMap(points, MARGIN),
     loadHeights(points),
   ]);
+  const line = live ? moveToRoads(points, elements) : points;
   const pack = makeRoutePack(
     name.slice(0, 40) || "Route",
-    points,
+    line,
     elements,
     heights,
   );
-  const relief = await loadRelief(points, elements);
+  const relief = await loadRelief(line, elements);
   say("Sending…");
   const response = await fetch(`/api/routes/${code}${live ? "?live" : ""}`, {
     method: "POST",
