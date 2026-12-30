@@ -1,6 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.Sensor;
 import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
@@ -8,11 +9,13 @@ import Toybox.WatchUi;
 class MapView extends WatchUi.View {
     private const ZOOM_WIDTHS = [300, 600, 1200] as Array<Number>;
     private const TURN_ZOOM_WIDTH = 170;
-    private const REDRAW_PIXELS = 2 * Layout.SCALE;
-    private const REDRAW_RADIANS = 0.1;
+    private const SHORTEST_TIMER_MILLIS = 50;
+    private const OFFBEAT_MILLIS = 75;
     private const DIM_REDRAW_MILLIS = 10000;
     private const TURN_COLOUR = 0xFFD400;
     private const OFF_ROUTE_COLOUR = 0xD9431A;
+    private const TURN_ICON = [-19, 24, -19, -4, -17, -10, -11, -12, 6, -12, 6, -24, 28, -7, 6, 10, 6, -2, -9, -2, -9, 24] as Array<Number>;
+    private const STRAIGHT_ICON = [-5, 25, -5, -3, -17, -3, 0, -26, 17, -3, 5, -3, 5, 25] as Array<Number>;
 
     private var _pack as RoutePack;
     private var _follower as RouteFollower;
@@ -20,9 +23,12 @@ class MapView extends WatchUi.View {
     private var _dataScreens as DataScreens;
     private var _page as Number = 0;
     private var _zoom as Number = 0;
-    private var _x as Float = 0.0;
-    private var _y as Float = 0.0;
-    private var _heading as Float = 0.0;
+    private var _motion as Motion = new Motion();
+    private var _canvas as MapCanvas?;
+    private var _pixels as Float;
+    private var _shown as Boolean = false;
+    private var _course as Float = 0.0;
+    private var _spinning as Boolean = false;
     private var _located as Boolean = false;
     private var _goodFix as Boolean = false;
     private var _drawnX as Float = 0.0;
@@ -31,7 +37,8 @@ class MapView extends WatchUi.View {
     private var _drawnFix as Boolean = false;
     private var _drawnMode as System.DisplayMode = System.DISPLAY_MODE_OFF;
     private var _drawnAt as Number = 0;
-    private var _dataTimer as Timer.Timer = new Timer.Timer();
+    private var _timer as Timer.Timer = new Timer.Timer();
+    private var _offbeatTimer as Timer.Timer = new Timer.Timer();
 
     function initialize(pack as RoutePack, follower as RouteFollower, showSpeed as Boolean) {
         View.initialize();
@@ -39,13 +46,21 @@ class MapView extends WatchUi.View {
         _follower = follower;
         _arrows = new TurnArrows(follower.line, pack.turns);
         _dataScreens = new DataScreens(follower, pack.heights, showSpeed);
+        _pixels = System.getDeviceSettings().screenWidth.toFloat();
+        if (Layout.SPINS_MAP) {
+            try {
+                _canvas = new MapCanvas();
+            } catch (error) {
+                System.println(error.getErrorMessage());
+            }
+        }
     }
 
     function moveTo(x as Float, y as Float, heading as Float?) as Void {
-        _x = x;
-        _y = y;
-        if (heading != null) {
-            _heading = heading;
+        _course = heading != null ? heading : _course;
+        _motion.moveTo(x, y);
+        if (!_spinning || !_located) {
+            settle();
         }
         _located = true;
         _goodFix = true;
@@ -70,6 +85,59 @@ class MapView extends WatchUi.View {
         } else if (_page == 0 && hasMoved()) {
             WatchUi.requestUpdate();
         }
+        if (_shown && _canvas != null && _page == 0 && !_spinning && mode == System.DISPLAY_MODE_HIGH_POWER) {
+            startTimer();
+        }
+    }
+
+    function spin() as Void {
+        if (System.getDisplayMode() != System.DISPLAY_MODE_HIGH_POWER) {
+            stop();
+            refresh();
+            return;
+        }
+        _motion.turnTo(findHeading());
+        _motion.step();
+        if (_located && hasMoved()) {
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function onShow() as Void {
+        _shown = true;
+        startTimer();
+    }
+
+    function onHide() as Void {
+        _shown = false;
+        stop();
+    }
+
+    private function startTimer() as Void {
+        stop();
+        if (_page > 0) {
+            _timer.start(method(:refreshData), 1000, true);
+        } else if (_canvas != null) {
+            settle();
+            _spinning = true;
+            _timer.start(method(:spin), SHORTEST_TIMER_MILLIS, true);
+            _offbeatTimer.start(method(:startOffbeat), OFFBEAT_MILLIS, false);
+        }
+    }
+
+    function startOffbeat() as Void {
+        _offbeatTimer.start(method(:spin), SHORTEST_TIMER_MILLIS, true);
+        spin();
+    }
+
+    private function settle() as Void {
+        _motion.turnTo(findHeading());
+        _motion.finish();
+    }
+
+    private function findHeading() as Float {
+        var compass = _canvas != null ? Sensor.getInfo().heading : null;
+        return compass != null ? compass : _course;
     }
 
     function refreshData() as Void {
@@ -88,16 +156,14 @@ class MapView extends WatchUi.View {
     }
 
     function stop() as Void {
-        _dataTimer.stop();
+        _timer.stop();
+        _offbeatTimer.stop();
+        _spinning = false;
     }
 
     private function showPage(page as Number) as Void {
-        if (page == 0) {
-            _dataTimer.stop();
-        } else if (_page == 0) {
-            _dataTimer.start(method(:refreshData), 1000, true);
-        }
         _page = page;
+        startTimer();
         WatchUi.requestUpdate();
     }
 
@@ -109,10 +175,10 @@ class MapView extends WatchUi.View {
         if (_goodFix != _drawnFix) {
             return true;
         }
-        var dx = _x - _drawnX;
-        var dy = _y - _drawnY;
-        var metres = REDRAW_PIXELS * widthInMetres() / System.getDeviceSettings().screenWidth.toFloat();
-        var turned = Math.cos(_heading - _drawnHeading) < Math.cos(REDRAW_RADIANS);
+        var dx = _motion.x - _drawnX;
+        var dy = _motion.y - _drawnY;
+        var metres = Layout.REDRAW_PIXELS * widthInMetres() / _pixels;
+        var turned = Math.cos(_motion.heading - _drawnHeading) < Math.cos(Layout.REDRAW_RADIANS);
         return turned || dx * dx + dy * dy >= metres * metres;
     }
 
@@ -126,9 +192,9 @@ class MapView extends WatchUi.View {
     }
 
     function onUpdate(dc as Dc) as Void {
-        _drawnX = _x;
-        _drawnY = _y;
-        _drawnHeading = _heading;
+        _drawnX = _motion.x;
+        _drawnY = _motion.y;
+        _drawnHeading = _motion.heading;
         _drawnFix = _goodFix;
         _drawnMode = System.getDisplayMode();
         _drawnAt = System.getTimer();
@@ -157,19 +223,35 @@ class MapView extends WatchUi.View {
     }
 
     private function drawMap(dc as Dc) as Void {
-        var metres = widthInMetres();
-        var scale = dc.getWidth().toFloat() / metres;
+        var x = _motion.x;
+        var y = _motion.y;
+        var heading = _motion.heading;
+        var scale = dc.getWidth().toFloat() / widthInMetres();
+        var centreX = dc.getWidth() / 2;
         var centreY = _follower.onRoute ? Layout.MAP_CENTRE : Layout.MAP_CENTRE_OFF_ROUTE;
-        var bold = metres < ZOOM_WIDTHS[2];
-        var painter = new MapPainter(dc, dc.getWidth() / 2, centreY, Layout.BANNER_HEIGHT, _x, _y, _heading, scale);
-        painter.drawMap(_pack, bold, metres <= ZOOM_WIDTHS[0]);
-        painter.drawRoute(_follower.line, _follower.match.along, bold);
-        _arrows.draw(painter, _follower.match.along, 1 / scale);
-        painter.drawDestination(_pack.route);
+        var painter = new MapPainter(dc, centreX, centreY, Layout.BANNER_HEIGHT, x, y, heading, scale);
+        var canvas = _canvas;
+        if (canvas == null) {
+            paintMap(painter, scale);
+        } else {
+            if (canvas.isStale(x, y, scale)) {
+                paintMap(canvas.startPainting(x, y, scale), scale);
+            }
+            canvas.draw(dc, centreX, centreY, x, y, heading);
+        }
         if (!_follower.onRoute) {
             painter.drawWayBack(_follower.match.x, _follower.match.y);
         }
         painter.drawPosition();
+    }
+
+    private function paintMap(painter as MapPainter, scale as Float) as Void {
+        var metres = widthInMetres();
+        var bold = metres < ZOOM_WIDTHS[2];
+        painter.drawMap(_pack, bold, metres <= ZOOM_WIDTHS[0]);
+        painter.drawRoute(_follower.line, _follower.match.along, bold);
+        _arrows.draw(painter, _follower.match.along, 1 / scale);
+        painter.drawDestination(_pack.route);
     }
 
     private function drawBanner(dc as Dc) as Void {
@@ -218,36 +300,27 @@ class MapView extends WatchUi.View {
     }
 
     private function drawTurnIcon(dc as Dc, side as Number) as Void {
-        var size = Layout.SCALE;
-        var across = side * size;
-        var stem = Layout.BANNER_ICON_X - across * 14;
-        var y = Layout.BANNER_ICON_Y;
-        dc.setPenWidth(8 * size);
-        dc.drawLine(stem, y + 24 * size, stem, y - 12 * size);
-        dc.drawLine(stem - across * 4, y - 8 * size, stem + across * 24, y - 8 * size);
-        dc.fillPolygon([
-            [stem + across * 42, y - 8 * size],
-            [stem + across * 20, y - 23 * size],
-            [stem + across * 20, y + 7 * size]
-        ] as Array<Point2D>);
+        fillIcon(dc, TURN_ICON, side, 0.0);
     }
 
     private function drawWayBackArrow(dc as Dc) as Void {
-        var bearing = Math.atan2(_follower.match.x - _x, _follower.match.y - _y);
-        drawArrow(dc, (bearing - _heading).toFloat());
+        var bearing = Math.atan2(_follower.match.x - _motion.x, _follower.match.y - _motion.y);
+        drawArrow(dc, (bearing - _motion.heading).toFloat());
     }
 
     private function drawArrow(dc as Dc, angle as Float) as Void {
-        var forwardX = Math.sin(angle) * Layout.SCALE;
-        var forwardY = -Math.cos(angle) * Layout.SCALE;
-        var x = Layout.BANNER_ICON_X;
-        var y = Layout.BANNER_ICON_Y;
-        dc.setPenWidth(8 * Layout.SCALE);
-        dc.drawLine(x - forwardX * 24, y - forwardY * 24, x + forwardX * 8, y + forwardY * 8);
-        dc.fillPolygon([
-            [x + forwardX * 26, y + forwardY * 26],
-            [x + forwardX * 4 - forwardY * 15, y + forwardY * 4 + forwardX * 15],
-            [x + forwardX * 4 + forwardY * 15, y + forwardY * 4 - forwardX * 15]
-        ] as Array<Point2D>);
+        fillIcon(dc, STRAIGHT_ICON, 1, angle);
+    }
+
+    private function fillIcon(dc as Dc, icon as Array<Number>, side as Number, angle as Float) as Void {
+        var cos = Math.cos(angle) * Layout.SCALE;
+        var sin = Math.sin(angle) * Layout.SCALE;
+        var points = [] as Array<Point2D>;
+        for (var i = 0; i < icon.size(); i += 2) {
+            var x = icon[i] * side;
+            var y = icon[i + 1];
+            points.add([Layout.BANNER_ICON_X + x * cos - y * sin, Layout.BANNER_ICON_Y + x * sin + y * cos] as Point2D);
+        }
+        dc.fillPolygon(points);
     }
 }

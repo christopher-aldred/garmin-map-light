@@ -2,9 +2,12 @@ import Toybox.Lang;
 
 class TurnArrows {
     private const TURN_FIELDS = 3;
-    private const MOST_ARROWS = 8;
+    private const MOST_TURNS = 8;
     private const PIXELS_BEFORE = 16 * Layout.SCALE;
     private const PIXELS_AFTER = 32 * Layout.SCALE;
+    private const PIXELS_APART = 34 * Layout.SCALE;
+    private const PIXELS_CLEAR = 27 * Layout.SCALE;
+    private const PIXELS_HEAD = 20 * Layout.SCALE;
 
     private var _line as RouteLine;
     private var _turns as Line;
@@ -15,22 +18,40 @@ class TurnArrows {
     }
 
     function draw(painter as MapPainter, walked as Float, metresPerPixel as Float) as Void {
-        var before = PIXELS_BEFORE * metresPerPixel;
-        var after = PIXELS_AFTER * metresPerPixel;
-        var drawnTo = -before;
-        var ahead = 0;
-        for (var i = 0; i < _turns.size() && ahead < MOST_ARROWS; i += TURN_FIELDS) {
-            var along = _turns[i].toFloat();
-            if (along < walked || along - before < drawnTo) {
-                continue;
-            }
-            ahead++;
-            var end = _line.findSegment(along);
-            if (painter.isNear(_line.points[end], _line.points[end + 1], _line.lengthOf(end))) {
-                painter.drawTurnArrow(lineBetween(along - before, along + after));
-                drawnTo = along + after;
-            }
+        var first = 0;
+        while (first < _turns.size() && _turns[first] < walked) {
+            first += TURN_FIELDS;
         }
+        var stop = first + MOST_TURNS * TURN_FIELDS;
+        if (stop > _turns.size()) {
+            stop = _turns.size();
+        }
+        var clear = 0.0;
+        while (first < stop) {
+            var last = lastTogether(first, stop, metresPerPixel);
+            var from = _turns[first] - PIXELS_BEFORE * metresPerPixel;
+            var to = _turns[last] + PIXELS_AFTER * metresPerPixel;
+            if (last + TURN_FIELDS < _turns.size()) {
+                var room = _turns[last + TURN_FIELDS] - PIXELS_CLEAR * metresPerPixel;
+                to = room < to ? room : to;
+            }
+            from = from < clear ? clear : from;
+            var corner = _line.findSegment(_turns[first].toFloat());
+            var reach = _line.lengthOf(corner) + to - from;
+            if (painter.isNear(_line.points[corner], _line.points[corner + 1], reach)) {
+                painter.drawTurnArrow(lineBetween(from, to));
+            }
+            clear = to + PIXELS_HEAD * metresPerPixel;
+            first = last + TURN_FIELDS;
+        }
+    }
+
+    function lastTogether(first as Number, stop as Number, metresPerPixel as Float) as Number {
+        var last = first;
+        while (last + TURN_FIELDS < stop && _turns[last + TURN_FIELDS] - _turns[last] < PIXELS_APART * metresPerPixel) {
+            last += TURN_FIELDS;
+        }
+        return last;
     }
 
     function lineBetween(from as Float, to as Float) as Array<Float> {

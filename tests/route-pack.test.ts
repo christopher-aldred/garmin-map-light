@@ -61,7 +61,7 @@ describe("route pack", () => {
     });
   });
 
-  it("finds turns only where the route bends at a junction", () => {
+  it("finds turns at junctions and sharp corners", () => {
     const along: [number, number][] = [
       [0, 0],
       [0, 200],
@@ -91,7 +91,33 @@ describe("route pack", () => {
       [0, 200],
       [200, 200],
     ];
-    expect(turns(corner, mapOf({ points: bendOnly, tags: path }))).toEqual([]);
+    expect(turns(corner, mapOf({ points: bendOnly, tags: path }))).toEqual([
+      200, 1, 0,
+    ]);
+    expect(turns(corner, [])).toEqual([200, 1, 0]);
+  });
+
+  it("ignores gentle bends and wobbles in a recording", () => {
+    const turns = (points: [number, number][]) =>
+      makeRoutePack(
+        "",
+        points.map(([x, y]) => at(x, y)),
+        [],
+      ).turns;
+    const gentle = turns([
+      [0, 0],
+      [0, 200],
+      [120, 400],
+    ]);
+    const wobble = turns([
+      [0, 0],
+      [0, 200],
+      [6, 208],
+      [0, 216],
+      [0, 400],
+    ]);
+    expect(gentle).toEqual([]);
+    expect(wobble).toEqual([]);
   });
 
   it("cuts the map to the area and the watch's limits", () => {

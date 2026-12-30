@@ -16,6 +16,7 @@ class MapPainter {
     private const STREAM_COLOUR = 0x2468A8;
     private const WATER_COLOUR = 0x17497C;
     private const WOOD_COLOUR = 0x12351D;
+    private const DESTINATION_COLOUR = 0xE01B24;
     private const OFF_ROUTE_COLOUR = 0xFF6A3D;
 
     private var _dc as Dc;
@@ -171,9 +172,12 @@ class MapPainter {
         var last = route.size() - 2;
         var x = screenX(route[last], route[last + 1]);
         var y = screenY(route[last], route[last + 1]);
-        var side = scaled(13);
+        _dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        _dc.fillCircle(x, y, scaled(14));
         _dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        _dc.fillPolygon([[x, y - side], [x + side, y + scaled(9)], [x - side, y + scaled(9)]] as Array<Point2D>);
+        _dc.fillCircle(x, y, scaled(12));
+        _dc.setColor(DESTINATION_COLOUR, Graphics.COLOR_TRANSPARENT);
+        _dc.fillCircle(x, y, scaled(7));
     }
 
     function drawWayBack(x as Float, y as Float) as Void {

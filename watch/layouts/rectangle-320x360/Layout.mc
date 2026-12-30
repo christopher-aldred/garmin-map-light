@@ -3,6 +3,11 @@ import Toybox.Lang;
 
 module Layout {
     const SCALE = 1.0;
+    const SPINS_MAP = false;
+    const CANVAS_SIZE = 0;
+    const CANVAS_SPARE = 0;
+    const REDRAW_PIXELS = 2.0;
+    const REDRAW_RADIANS = 0.1;
     const DOT_RIGHT = 9;
     const HOME_TOP = 0;
     const HOME_ROW = 90;

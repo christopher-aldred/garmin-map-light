@@ -45,6 +45,9 @@ const LINE_CHUNK = 24;
 const MAX_ROUTE_POINTS = 1000;
 const TURN_DEGREES = 35;
 const JUNCTION_REACH = 15;
+const CORNER_DEGREES = 45;
+const CORNER_REACH = 25;
+const LASTING_DEGREES = 30;
 const TURN_SPACING = 20;
 const BOUNDS_LENGTH = 4;
 
@@ -377,20 +380,27 @@ function findTurns(route: Point[], ways: Way[]): number[] {
       branches.set(node, seen);
     });
 
-  const length = route
-    .slice(1)
-    .reduce((sum, point, i) => sum + distance(route[i], point), 0);
-  const candidates = [...branches.values()]
+  const junctions = [...branches.values()]
     .filter(({ count }) => count >= 3)
     .map(({ at }) => nearestOnLine(at, route))
+    .filter(({ off }) => off <= JUNCTION_REACH)
+    .map(({ along }) => ({ along, bend: bendAt(route, along, JUNCTION_REACH) }))
+    .filter(({ bend }) => Math.abs(bend) >= TURN_DEGREES);
+
+  let length = 0;
+  const corners = route.flatMap((point, i) => {
+    length += i ? distance(route[i - 1], point) : 0;
+    const bend = bendAt(route, length, JUNCTION_REACH);
+    const lasting = bendAt(route, length, CORNER_REACH) * Math.sign(bend);
+    const isCorner =
+      Math.abs(bend) >= CORNER_DEGREES && lasting >= LASTING_DEGREES;
+    return isCorner ? [{ along: length, bend }] : [];
+  });
+
+  const candidates = [...junctions, ...corners]
     .filter(
-      ({ off, along }) =>
-        off <= JUNCTION_REACH &&
-        along > JUNCTION_REACH &&
-        along < length - JUNCTION_REACH,
+      ({ along }) => along > JUNCTION_REACH && along < length - JUNCTION_REACH,
     )
-    .map(({ along }) => ({ along, bend: bendAt(route, along) }))
-    .filter(({ bend }) => Math.abs(bend) >= TURN_DEGREES)
     .sort((a, b) => a.along - b.along);
 
   const turns: typeof candidates = [];
@@ -402,22 +412,22 @@ function findTurns(route: Point[], ways: Way[]): number[] {
   }
   return turns.flatMap(({ along, bend }) => {
     const after = pointAt(route, along + TURN_SPACING);
-    const onto = walkable.reduce(
+    const onto = walkable.reduce<{ off: number; way?: Way }>(
       (best, way) => {
         const { off } = nearestOnLine(after, way.line);
         return off < best.off ? { off, way } : best;
       },
-      { off: Infinity, way: walkable[0] },
+      { off: Infinity },
     );
-    const ontoRoad = ROADS.has(onto.way.tags.highway);
+    const ontoRoad = !!onto.way && ROADS.has(onto.way.tags.highway);
     return [Math.round(along), bend > 0 ? 1 : -1, ontoRoad ? 1 : 0];
   });
 }
 
-function bendAt(route: Point[], along: number): number {
-  const before = pointAt(route, along - JUNCTION_REACH);
+function bendAt(route: Point[], along: number, reach: number): number {
+  const before = pointAt(route, along - reach);
   const at = pointAt(route, along);
-  const after = pointAt(route, along + JUNCTION_REACH);
+  const after = pointAt(route, along + reach);
   const bearing = (a: Point, b: Point) =>
     (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI;
   return ((bearing(at, after) - bearing(before, at) + 540) % 360) - 180;

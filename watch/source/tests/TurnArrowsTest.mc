@@ -21,3 +21,14 @@ function keepsTheArrowOnTheRoute(logger as Logger) as Boolean {
     Test.assert(line[1] == 0 && line[4] == 10);
     return true;
 }
+
+(:test)
+function drawsOneArrowThroughCloseTurns(logger as Logger) as Boolean {
+    var line = new RouteLine([0, 0, 0, 100, 40, 100, 40, 300] as Line);
+    var turns = [100, 1, 0, 140, -1, 0] as Line;
+    var arrows = new TurnArrows(line, turns);
+    var metresPerPixel = 1 / Layout.SCALE;
+    Test.assertEqual(arrows.lastTogether(0, turns.size(), metresPerPixel), 0);
+    Test.assertEqual(arrows.lastTogether(0, turns.size(), metresPerPixel * 2), 3);
+    return true;
+}
