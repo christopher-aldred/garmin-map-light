@@ -8,22 +8,24 @@ class MapCanvas {
     private var _x as Float = 0.0;
     private var _y as Float = 0.0;
     private var _scale as Float = 0.0;
+    private var _turn as Number = 0;
 
     function initialize() {
         var options = {:width => Layout.CANVAS_SIZE, :height => Layout.CANVAS_SIZE};
         _bitmap = Graphics.createBufferedBitmap(options).get() as BufferedBitmap;
     }
 
-    function isStale(x as Float, y as Float, scale as Float) as Boolean {
+    function isStale(x as Float, y as Float, scale as Float, turn as Number) as Boolean {
         var dx = (x - _x) * scale;
         var dy = (y - _y) * scale;
-        return scale != _scale || dx * dx + dy * dy > Layout.CANVAS_SPARE * Layout.CANVAS_SPARE;
+        return scale != _scale || turn != _turn || dx * dx + dy * dy > Layout.CANVAS_SPARE * Layout.CANVAS_SPARE;
     }
 
-    function startPainting(x as Float, y as Float, scale as Float) as MapPainter {
+    function startPainting(x as Float, y as Float, scale as Float, turn as Number) as MapPainter {
         _x = x;
         _y = y;
         _scale = scale;
+        _turn = turn;
         var dc = _bitmap.getDc();
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();

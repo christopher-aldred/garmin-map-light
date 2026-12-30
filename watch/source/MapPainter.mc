@@ -115,10 +115,6 @@ class MapPainter {
         }
     }
 
-    function isNear(x as Number, y as Number, metres as Float) as Boolean {
-        return x + metres >= _minX && x - metres <= _maxX && y + metres >= _minY && y - metres <= _maxY;
-    }
-
     function drawTurnArrow(line as Array<Float>) as Void {
         var points = [] as Array<Float>;
         for (var i = 0; i < line.size(); i += 2) {
