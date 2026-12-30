@@ -37,20 +37,32 @@ export async function planRoute(from: LatLon, to: LatLon, sport: Sport) {
   return readRoute(answer);
 }
 
-export function askSport(name: string): Promise<Sport | null> {
+export type Choice = Sport | "remove" | null;
+
+export function askWhatToDo(
+  name: string,
+  detail: string,
+  canRemove: boolean,
+): Promise<Choice> {
   const dialog = document.querySelector<HTMLDialogElement>("#start");
   if (!dialog) return Promise.resolve(null);
   const title = dialog.querySelector("h2");
+  const about = dialog.querySelector("p");
   if (title) title.textContent = name;
+  if (about) about.textContent = detail;
   dialog.returnValue = "";
-  for (const button of dialog.querySelectorAll("button"))
+  for (const button of dialog.querySelectorAll("button")) {
     button.onclick = () => dialog.close(button.value);
+    if (button.value === "remove") button.hidden = !canRemove;
+  }
   dialog.showModal();
   return new Promise((resolve) =>
     dialog.addEventListener(
       "close",
-      () =>
-        resolve(SPORTS.find((sport) => sport === dialog.returnValue) ?? null),
+      () => {
+        const choices = [...SPORTS, "remove"] as const;
+        resolve(choices.find((it) => it === dialog.returnValue) ?? null);
+      },
       { once: true },
     ),
   );

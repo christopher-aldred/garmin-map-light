@@ -5,13 +5,13 @@ An offline map with turn-by-turn directions for the Garmin Venu Sq 2 and Forerun
 ## Use it
 
 1. On the watch, open Map Nav and tap **Get route**. It shows a QR code.
-2. Scan it with your phone's camera. The page opens for your watch and remembers it, so next time you can go straight to https://approach-live.up.railway.app. Choose a GPX file, or tap **Draw a route**.
+2. Scan it with your phone's camera. The page opens for your watch and remembers it, so next time you can go straight to https://approach-live.up.railway.app. Search for a place, tap **Draw a route**, or tap **Open a GPX file**, which sends the file at once.
 3. Keep the QR code or the list of routes open, with your phone nearby, online and running Garmin Connect. The watch checks every 10 seconds and loads new routes by itself. They join the routes already on the watch. A route you removed on the watch, or that didn't fit, stays on the page: to load it, tap the QR code, and if there are several, pick one.
 4. Tap a route and choose how to record it. From here the phone isn't needed. **Remove route** is in the same menu.
 
 On the Forerunner 965 the buttons work too: up and down move through the routes and **Get route**, and START picks. On the map, up and down change screen and START zooms.
 
-To set off at once, search for a place on the page and tap **Start**, or tap **Start** next to a route already in the list, then choose walk, run or bike. The route to a place begins where your phone is. Open Map Nav on the watch, on the first page or the QR code, and it loads the route, buzzes and starts recording with directions. This works for 10 minutes after you tap Start, and not while another walk is being recorded. A new search replaces the last searched route on the watch. The search text and your position go to OpenStreetMap's search and to the FOSSGIS route planner.
+To set off at once, search for a place on the page and tap it, or tap a route already in the list, then choose walk, run or bike. The route to a place begins where your phone is. Open Map Nav on the watch, on the first page or the QR code, and it loads the route, buzzes and starts recording with directions. This works for 10 minutes after you choose, and not while another walk is being recorded. A new search replaces the last searched route on the watch. The search text and your position go to OpenStreetMap's search and to the FOSSGIS route planner.
 
 To open the settings on the Forerunner 965, hold UP, on the first page or during a walk. On the Venu Sq 2, tap the gear on the first page; during a walk, press back and pick **Settings**. Holding its bottom button should open them too.
 
@@ -19,9 +19,9 @@ To open the settings on the Forerunner 965, hold UP, on the first page or during
 - **Centre me**: puts your position in the middle of the map. Otherwise it sits low, to show more of what's ahead.
 - **Light mode**: a pale map and screens instead of dark ones. It uses more battery, because these screens light every pixel separately. Garmin's own menus stay dark.
 
-On Android, open the page in Chrome and tap **Install**. After that, sharing a GPX file from another app offers **Send to watch**, which opens the page with the file chosen. iPhones don't support this.
+On Android, open the page in Chrome and tap **Install**. After that, sharing a GPX file from another app offers **Send to watch**, which opens the page and sends the file to your watch. iPhones don't support this.
 
-The page lists the routes sent to your watch, up to 10, and shows which are on it. When Map Nav opens with the phone nearby, the watch tells the site which routes it has and deletes any you removed on the page. Until the watch confirms, the page says the route is still leaving. A route removed on the watch stays on the page, so you can load it again.
+The page lists the routes sent to your watch, up to 10, with the shape of each, and shows which are on it. Tap one to start or remove it. When Map Nav opens with the phone nearby, the watch tells the site which routes it has and deletes any you removed on the page. Until the watch confirms, the page says the route is still leaving. A route removed on the watch stays on the page, so you can load it again.
 
 To draw, move the map to your start, tap **Draw**, and trace the route with one finger. Each line snaps to the roads and paths under it, or stays as drawn where there are none. Two fingers zoom. Lift and draw again to carry on from the end.
 

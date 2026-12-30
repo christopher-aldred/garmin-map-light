@@ -1,5 +1,6 @@
 import type { RoutePack } from "../lib/route-pack.js";
 import { splitRoute } from "../lib/route-parts.js";
+import { routeShape } from "../lib/route-shape.js";
 import {
   MAX_STORED_BYTES,
   readCode,
@@ -78,6 +79,7 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
         loaded,
         removing,
         live,
+        shape: routeShape(pack.route),
         ...(start && { start: start.sent ? "sent" : "waiting" }),
       });
     }
@@ -126,10 +128,10 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
   async function matchWatch(code: string, request: Request) {
     const onWatch = readRouteIds(await readJson(request));
     if (!onWatch) return answer(400, { error: "That isn't a list of routes." });
-    const routes: RouteSummary[] = [];
+    const routes: Omit<RouteSummary, "shape">[] = [];
     const remove: string[] = [];
     let start: Awaited<ReturnType<typeof startFor>> = null;
-    for (const route of await list(code)) {
+    for (const { shape, ...route } of await list(code)) {
       const loaded = onWatch.includes(route.id);
       if (route.removing && loaded) remove.push(route.id);
       else if (route.removing) await files.remove(code, route.id);
@@ -139,7 +141,8 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
         else if (route.start) start = await startFor(code, route.id);
       }
     }
-    const isWanted = ({ start }: RouteSummary) => Number(start === "waiting");
+    const isWanted = ({ start }: Pick<RouteSummary, "start">) =>
+      Number(start === "waiting");
     routes.sort((a, b) => isWanted(b) - isWanted(a));
     return answer(200, { routes, remove, ...(start && { start }) });
   }

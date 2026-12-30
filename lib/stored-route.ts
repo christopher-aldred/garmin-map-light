@@ -86,6 +86,7 @@ export type RouteSummary = {
   removing: boolean;
   live: boolean;
   start?: "waiting" | "sent";
+  shape: string;
 };
 
 export function readRouteIds(value: unknown): string[] | null {

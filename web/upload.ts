@@ -2,7 +2,7 @@ import { cachedMap } from "./osm.js";
 import { metresClimbed } from "../lib/heights.js";
 import { loadHeights, loadRelief } from "./terrain.js";
 import { clearDrawing, drawRoute } from "./draw.js";
-import { askSport, findMe, planRoute, searchPlaces } from "./journey.js";
+import { askWhatToDo, findMe, planRoute, searchPlaces } from "./journey.js";
 import { setUpWelcome } from "./welcome.js";
 import type { Place } from "../lib/journey.js";
 import {
@@ -13,6 +13,7 @@ import {
   routeName,
   type LatLon,
 } from "../lib/route-pack.js";
+import { SHAPE_SIZE } from "../lib/route-shape.js";
 import {
   readCode,
   type RouteSummary,
@@ -26,13 +27,13 @@ const find = <T extends Element = HTMLElement>(selector: string) => {
   if (!element) throw new Error(`The page has no ${selector}`);
   return element;
 };
-const gpxForm = find<HTMLFormElement>("#gpx");
+const saveSheet = find<HTMLDialogElement>("#save");
 const drawnForm = find<HTMLFormElement>("#drawn");
-const fileInput = find<HTMLInputElement>("#file");
 const nameInput = find<HTMLInputElement>("#name");
 const drawButton = find<HTMLButtonElement>("#draw");
-const aside = find("aside");
-const section = find("section");
+const fileInput = find<HTMLInputElement>("#file");
+const installOffer = find("aside");
+const savedRoutes = find("#saved");
 const list = find("#routes");
 const goForm = find<HTMLFormElement>("#go");
 const placeInput = find<HTMLInputElement>("#place");
@@ -48,41 +49,41 @@ const say = (text: string) => {
 function whereIs({ loaded, removing, start }: RouteSummary) {
   if (start === "waiting") return "starts when you open Map Nav";
   if (start === "sent") return "started on your watch";
-  if (removing) return "leaves your watch when you next open Map Nav";
-  return loaded ? "on your watch" : "not on your watch";
+  if (removing) return "leaves your watch when you open Map Nav";
+  return loaded ? "on your watch" : "not on your watch yet";
 }
 
-function describe(route: RouteSummary) {
-  const { metres, sent } = route;
-  const length = `${(metres / 1000).toFixed(1)} km`;
-  const day = new Date(sent).toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-  });
-  return `${length}, sent ${day}, ${whereIs(route)}`;
+const inKilometres = (metres: number) => `${(metres / 1000).toFixed(1)} km`;
+
+function drawShape(points: string) {
+  const make = (tag: string) =>
+    document.createElementNS("http://www.w3.org/2000/svg", tag);
+  const picture = make("svg");
+  const line = make("polyline");
+  picture.setAttribute("viewBox", `0 0 ${SHAPE_SIZE} ${SHAPE_SIZE}`);
+  picture.setAttribute("class", "shape");
+  picture.setAttribute("aria-hidden", "true");
+  line.setAttribute("points", points);
+  picture.append(line);
+  return picture;
 }
 
-function describedItem(title: string, about: string) {
+function listItem(title: string, about: string, canStart = true) {
   const item = document.createElement("li");
-  const text = document.createElement("div");
+  const button = document.createElement("button");
+  const text = document.createElement("span");
   const name = document.createElement("strong");
-  const detail = document.createElement("span");
+  const detail = document.createElement("small");
+  const start = document.createElement("em");
+  button.className = "item";
+  button.disabled = !canStart;
   name.textContent = title;
   detail.textContent = about;
+  start.textContent = canStart ? "Start" : "";
   text.append(name, detail);
-  item.append(text);
-  return item;
-}
-
-function startButton(name: string, start: (sport: Sport) => Promise<void>) {
-  const button = document.createElement("button");
-  button.textContent = "Start";
-  button.ariaLabel = `Start ${name}`;
-  button.addEventListener("click", async () => {
-    const sport = await askSport(name);
-    if (sport) await showWork(button, () => start(sport));
-  });
-  return button;
+  button.append(text, start);
+  item.append(button);
+  return { item, button };
 }
 
 async function startOnWatch(id: string, name: string, sport: Sport) {
@@ -97,49 +98,63 @@ async function startOnWatch(id: string, name: string, sport: Sport) {
   );
 }
 
+async function goTo({ name, at }: Place, here: LatLon, sport: Sport) {
+  say("Finding the way…");
+  const points = await planRoute(here, at, sport);
+  const id = await send(name, points, true);
+  foundList.replaceChildren();
+  goForm.reset();
+  await startOnWatch(id, name, sport);
+}
+
 function placeItem(place: Place, here: LatLon) {
-  const { name, detail, at } = place;
-  const item = describedItem(name, detail);
-  item.append(
-    startButton(name, async (sport) => {
-      say("Finding the way…");
-      const points = await planRoute(here, at, sport);
-      const id = await send(name, points, true);
-      foundList.replaceChildren();
-      goForm.reset();
-      await startOnWatch(id, name, sport);
-    }),
-  );
+  const { name, detail } = place;
+  const { item, button } = listItem(name, detail);
+  button.addEventListener("click", async () => {
+    const choice = await askWhatToDo(name, detail, false);
+    if (choice && choice !== "remove")
+      await showWork(button, () => goTo(place, here, choice));
+  });
   return item;
 }
 
-function routeItem(route: RouteSummary) {
-  const item = describedItem(route.name, describe(route));
-  const remove = document.createElement("button");
-  const start = startButton(route.name, (sport) =>
-    startOnWatch(route.id, route.name, sport),
+async function removeRoute({ id, name }: RouteSummary) {
+  const response = await fetch(`/api/routes/${code}/${id}`, {
+    method: "DELETE",
+  }).catch(() => null);
+  if (!response?.ok)
+    throw new Error("That didn't work. Check your connection and try again.");
+  const { onWatch } = await response.json();
+  await showRoutes();
+  say(
+    onWatch
+      ? `Open Map Nav on your watch, near your phone, to finish removing ${name}.`
+      : `${name} removed.`,
   );
-  start.hidden = route.removing;
-  remove.textContent = "Remove";
-  remove.hidden = route.removing;
-  remove.ariaLabel = `Remove ${route.name}`;
-  remove.addEventListener("click", async () => {
-    remove.disabled = true;
-    const response = await fetch(`/api/routes/${code}/${route.id}`, {
-      method: "DELETE",
-    }).catch(() => null);
-    remove.disabled = !!response?.ok;
-    if (!response?.ok)
-      return say("That didn't work. Check your connection and try again.");
-    const { onWatch } = await response.json();
-    say(
-      onWatch
-        ? `Open Map Nav on your watch, near your phone, to finish removing ${route.name}.`
-        : `${route.name} removed.`,
-    );
-    await showRoutes();
+}
+
+function routeItem(route: RouteSummary) {
+  const { id, name, metres, sent, removing, shape } = route;
+  const length = inKilometres(metres);
+  const { item, button } = listItem(
+    name,
+    `${length}, ${whereIs(route)}`,
+    !removing,
+  );
+  const day = new Date(sent).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
   });
-  item.append(start, remove);
+  button.prepend(drawShape(shape));
+  button.addEventListener("click", async () => {
+    const choice = await askWhatToDo(name, `${length}, sent ${day}`, true);
+    if (choice)
+      await showWork(button, () =>
+        choice === "remove"
+          ? removeRoute(route)
+          : startOnWatch(id, name, choice),
+      );
+  });
   return item;
 }
 
@@ -152,7 +167,7 @@ async function showRoutes() {
   const found = JSON.stringify(routes);
   if (asked !== code || found === shown) return;
   shown = found;
-  section.hidden = !routes.length;
+  savedRoutes.hidden = !routes.length;
   list.replaceChildren(...routes.map(routeItem));
 }
 
@@ -188,30 +203,24 @@ async function send(name: string, points: LatLon[], live = false) {
 }
 
 async function showWork(
-  button: HTMLButtonElement | null,
+  button: HTMLButtonElement | HTMLInputElement,
   work: () => Promise<void>,
 ) {
   const status = find("#status");
-  if (button) button.disabled = true;
+  button.disabled = true;
   status.ariaBusy = "true";
-  status.scrollIntoView({ block: "nearest", behavior: "smooth" });
   try {
     await work();
   } catch (error) {
     say(error instanceof Error ? error.message : "Something went wrong.");
   } finally {
     status.ariaBusy = "false";
-    if (button) button.disabled = false;
+    button.disabled = false;
   }
 }
 
-function showDrawn() {
-  drawnForm.hidden = !drawn.length;
-  drawButton.hidden = !!drawn.length;
-  find("#length").textContent = `${(lineLength(drawn) / 1000).toFixed(1)} km`;
-}
-
 async function draw() {
+  saveSheet.close();
   const route = await drawRoute();
   if (!route) return;
   drawn = route;
@@ -222,8 +231,16 @@ async function draw() {
     });
     nameInput.value = `Walk ${day}`;
   }
+  find("#length").textContent = inKilometres(lineLength(drawn));
   say("");
-  showDrawn();
+  saveSheet.showModal();
+}
+
+async function sendFile(file: File) {
+  say("Reading the route…");
+  const xml = await file.text();
+  const name = routeName(xml) ?? file.name.replace(/\.gpx$/i, "");
+  await send(name, readGpx(xml));
 }
 
 function findWatch() {
@@ -232,7 +249,7 @@ function findWatch() {
   code = localStorage.getItem(CODE_KEY);
   find("#scan").hidden = !!code;
   find("#send").hidden = !code;
-  section.hidden = true;
+  savedRoutes.hidden = true;
   shown = "";
   void showRoutes();
 }
@@ -245,13 +262,11 @@ async function takeSharedFile() {
   const cache = await caches.open("shared");
   const saved = await cache.match("/shared-route");
   if (shared !== "file" || !saved)
-    return say("The file didn't arrive. Share it again, or choose it here.");
+    return say("The file didn't arrive. Share it again, or open it here.");
   await cache.delete("/shared-route");
   const name = decodeURIComponent(saved.headers.get("X-File-Name") ?? "");
-  const files = new DataTransfer();
-  files.items.add(new File([await saved.blob()], name || "route.gpx"));
-  fileInput.files = files.files;
-  say(`${name} is chosen. Tap Send route.`);
+  const file = new File([await saved.blob()], name || "route.gpx");
+  await showWork(fileInput, () => sendFile(file));
 }
 
 function refresh() {
@@ -263,11 +278,11 @@ type InstallEvent = Event & { prompt: () => Promise<{ outcome: string }> };
 function offerInstall(event: Event) {
   if (!/Android/.test(navigator.userAgent)) return;
   event.preventDefault();
-  aside.hidden = false;
-  const install = aside.querySelector("button");
+  installOffer.hidden = false;
+  const install = installOffer.querySelector("button");
   if (install)
     install.onclick = async () => {
-      aside.hidden = true;
+      installOffer.hidden = true;
       await (event as InstallEvent).prompt();
     };
 }
@@ -284,9 +299,15 @@ setUpWelcome(find<HTMLDialogElement>("#welcome"), find("#how"));
 drawButton.addEventListener("click", draw);
 find("#edit").addEventListener("click", draw);
 
+find("#notice button").addEventListener("click", () => say(""));
+placeInput.addEventListener("input", () => {
+  if (!placeInput.value) foundList.replaceChildren();
+});
+
 goForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  void showWork(goForm.querySelector("button"), async () => {
+  placeInput.blur();
+  void showWork(find<HTMLButtonElement>("#go button"), async () => {
     foundList.replaceChildren();
     say("Finding you…");
     const here = await findMe();
@@ -297,26 +318,16 @@ goForm.addEventListener("submit", (event) => {
   });
 });
 
-gpxForm.addEventListener("submit", (event) => {
-  event.preventDefault();
+fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
-  if (!file) return;
-  void showWork(gpxForm.querySelector("button"), async () => {
-    say("Reading the route…");
-    const xml = await file.text();
-    const name = routeName(xml) ?? file.name.replace(/\.gpx$/i, "");
-    await send(name, readGpx(xml));
-    gpxForm.reset();
-  });
+  if (file) await showWork(fileInput, () => sendFile(file));
+  fileInput.value = "";
 });
 
-drawnForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  void showWork(drawnForm.querySelector("button"), async () => {
+drawnForm.addEventListener("submit", () => {
+  void showWork(drawButton, async () => {
     await send(nameInput.value.trim(), drawn);
-    drawn = [];
     clearDrawing();
     drawnForm.reset();
-    showDrawn();
   });
 });
