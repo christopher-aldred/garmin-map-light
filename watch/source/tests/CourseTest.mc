@@ -32,17 +32,17 @@ function isSteadyWalkingAcrossNorthAndSouth(logger as Logger) as Boolean {
 }
 
 (:test)
-function isNotSteadyAtOneKilometreAnHourOrSlower(logger as Logger) as Boolean {
+function isNotSteadyAtTwoKilometresAnHourOrSlower(logger as Logger) as Boolean {
     var course = new Course();
     walkStraight(course, 1.0);
-    course.update(1.0, 0.27);
+    course.update(1.0, 0.55);
     Test.assert(!course.isSteady());
     for (var i = 0; i < 5; i++) {
-        course.update(1.0, 0.27);
+        course.update(1.0, 0.55);
     }
     Test.assert(!course.isSteady());
     for (var i = 0; i < 3; i++) {
-        course.update(1.0, 0.29);
+        course.update(1.0, 0.57);
     }
     Test.assert(course.isSteady());
     return true;

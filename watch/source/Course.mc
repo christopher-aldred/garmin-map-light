@@ -2,7 +2,7 @@ import Toybox.Lang;
 import Toybox.Math;
 
 class Course {
-    private const WALKING_SPEED = 1 / 3.6;
+    private const WALKING_SPEED = 2 / 3.6;
     private const SAME_WAY_RADIANS = 0.5;
     private const STEADY_FIXES = 3;
 
