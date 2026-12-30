@@ -48,3 +48,28 @@ function keepsTheRouteFromBeforeTheListUntilItsReloaded(logger as Logger) as Boo
     Test.assertEqual(routes.ids().size(), 2);
     return true;
 }
+
+(:test)
+function keepsContoursApartAndRemovesThemWithTheRoute(logger as Logger) as Boolean {
+    Application.Storage.clearValues();
+    var pack = makePack("Hill");
+    var layers = ["roads", "paths", "streams", "water", "woods"] as Array<String>;
+    for (var i = 0; i < layers.size(); i++) {
+        pack[layers[i]] = [] as Layer;
+    }
+    pack["turns"] = [] as Line;
+    pack["origin"] = [53000000, -1600000] as Line;
+    pack["contours"] = [[0, 0, 5, 5, 0, 0, 5, 5]] as Layer;
+    pack["mainContours"] = [] as Layer;
+    pack["cliffs"] = [[1, 1, 6, 6, 1, 1, 6, 6]] as Layer;
+    var routes = new SavedRoutes();
+    routes.add("a", pack);
+    var stored = Application.Storage.getValue("routea") as PackData;
+    Test.assert(stored["contours"] == null && stored["cliffs"] == null);
+    var opened = routes.open(routes.list[0]) as RoutePack;
+    Test.assertEqual(opened.contours.size(), 1);
+    Test.assertEqual(opened.cliffs[0][0], 1);
+    routes.remove("a");
+    Test.assert(Application.Storage.getValue("reliefa") == null);
+    return true;
+}

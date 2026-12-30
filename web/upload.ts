@@ -1,6 +1,6 @@
 import { cachedMap } from "./osm.js";
 import { metresClimbed } from "../lib/heights.js";
-import { loadHeights } from "./terrain.js";
+import { loadHeights, loadRelief } from "./terrain.js";
 import { clearDrawing, drawRoute } from "./draw.js";
 import { setUpWelcome } from "./welcome.js";
 import {
@@ -108,10 +108,11 @@ async function send(name: string, points: LatLon[]) {
     elements,
     heights,
   );
+  const relief = await loadRelief(points, elements);
   say("Sending…");
   const response = await fetch(`/api/routes/${code}`, {
     method: "POST",
-    body: JSON.stringify(pack),
+    body: JSON.stringify({ ...pack, relief }),
   });
   if (!response.ok) throw new Error((await response.json()).error);
   await showRoutes();

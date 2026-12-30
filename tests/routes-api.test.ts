@@ -94,7 +94,7 @@ it("refuses bad codes, bad ids and anything that isn't a route", async () => {
   expect((await call("DELETE", "ABCDEFGH", "../../x")).status).toBe(405);
   expect(await post("{")).toBe(400);
   expect(await post('{"name":"x"}')).toBe(400);
-  expect(await post("x".repeat(60_001))).toBe(413);
+  expect(await post("x".repeat(120_001))).toBe(413);
   expect(saved.size).toBe(0);
 });
 
@@ -173,4 +173,20 @@ it("doesn't count routes on their way out towards the limit", async () => {
   await call("GET", "ABCDEFGH", id);
   await call("DELETE", "ABCDEFGH", id);
   expect(await send("One more")).toBeDefined();
+});
+
+it("hands over contours and cliffs only to a watch that asks", async () => {
+  const line = [0, 0, 5, 5, 0, 0, 5, 5];
+  const relief = { contours: [line], mainContours: [], cliffs: [line] };
+  const body = JSON.stringify({ ...pack, relief });
+  const { id } = await (await call("POST", "ABCDEFGH", undefined, body)).json();
+  const load = async (query: string) => {
+    const request = new Request(`https://site.test/?part=0${query}`);
+    return (await api(request, "caller", "ABCDEFGH", id)).json();
+  };
+  expect(await load("")).toEqual({ parts: 1, ...pack });
+  expect(await load("&relief=1")).toEqual({ parts: 1, ...pack, ...relief });
+
+  const broken = JSON.stringify({ ...pack, relief: { contours: [["x"]] } });
+  expect((await call("POST", "ABCDEFGH", undefined, broken)).status).toBe(400);
 });

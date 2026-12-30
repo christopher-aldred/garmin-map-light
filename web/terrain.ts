@@ -1,9 +1,10 @@
-import { routeHeights } from "../lib/heights.js";
-import type { LatLon } from "../lib/route-pack.js";
+import { routeHeights, type LoadTile } from "../lib/heights.js";
+import { makeRelief } from "../lib/relief.js";
+import type { LatLon, OsmElement } from "../lib/route-pack.js";
 
 const TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
 
-async function loadTile(zoom: number, x: number, y: number) {
+async function fetchTile(zoom: number, x: number, y: number) {
   const response = await fetch(`${TILES}/${zoom}/${x}/${y}.png`);
   if (!response.ok) throw new Error("The heights didn't load.");
   const image = await createImageBitmap(await response.blob(), {
@@ -19,5 +20,17 @@ async function loadTile(zoom: number, x: number, y: number) {
   return context.getImageData(0, 0, image.width, image.height).data;
 }
 
+const tiles = new Map<string, ReturnType<typeof fetchTile>>();
+const loadTile: LoadTile = (...tile) => {
+  const key = tile.join("/");
+  const loading = tiles.get(key) ?? fetchTile(...tile);
+  tiles.set(key, loading);
+  loading.catch(() => tiles.delete(key));
+  return loading;
+};
+
 export const loadHeights = (points: LatLon[]) =>
   routeHeights(points, loadTile).catch((): number[] => []);
+
+export const loadRelief = (points: LatLon[], elements: OsmElement[]) =>
+  makeRelief(points, elements, loadTile).catch(() => undefined);

@@ -39,16 +39,20 @@ const corners = ([x, y]: Point): Point[] => {
 const tileOf = ([x, y]: Point) =>
   `${Math.floor(x / TILE_PIXELS)},${Math.floor(y / TILE_PIXELS)}`;
 
-function chooseZoom(points: LatLon[]) {
+function chooseZoom(points: LatLon[], mostTiles: number) {
   for (let zoom = FINEST_ZOOM; ; zoom--) {
     const pixels = points.map((point) => toPixel(point, zoom));
     const tiles = new Set(pixels.flatMap(corners).map(tileOf));
-    if (tiles.size <= MAX_TILES || zoom === 0) return { zoom, pixels, tiles };
+    if (tiles.size <= mostTiles || zoom === 0) return { zoom, pixels, tiles };
   }
 }
 
-async function readHeights(points: LatLon[], loadTile: LoadTile) {
-  const { zoom, pixels, tiles } = chooseZoom(points);
+export async function readHeights(
+  points: LatLon[],
+  loadTile: LoadTile,
+  mostTiles = MAX_TILES,
+) {
+  const { zoom, pixels, tiles } = chooseZoom(points, mostTiles);
   const loaded = new Map(
     await Promise.all(
       [...tiles].map(async (tile) => {

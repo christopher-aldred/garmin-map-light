@@ -2,8 +2,8 @@ import Toybox.Lang;
 import Toybox.Math;
 
 class Motion {
-    private const TURN_SHARE = 0.16;
-    private const MOVE_SHARE = 0.08;
+    private const TURN_SHARE = 0.21;
+    private const MOVE_SHARE = 0.1;
 
     var x as Float = 0.0;
     var y as Float = 0.0;

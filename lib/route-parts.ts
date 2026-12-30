@@ -1,12 +1,14 @@
+import type { Relief } from "./relief.js";
 import type { RoutePack } from "./route-pack.js";
 
 const MAX_PART_BYTES = 4000;
 const BYTES_PER_VALUE = 5;
 
-export type RoutePart = Partial<RoutePack>;
+export type RoutePart = Partial<Omit<RoutePack, "relief"> & Relief>;
 
-export function splitRoute(pack: RoutePack): RoutePart[] {
-  const { name, origin, ...lists } = pack;
+export function splitRoute(pack: RoutePack, withRelief: boolean): RoutePart[] {
+  const { name, origin, relief, ...map } = pack;
+  const lists = withRelief ? { ...map, ...relief } : map;
   const parts: RoutePart[] = [{ name, origin }];
   let bytes = 200;
   for (const [key, list] of Object.entries(lists)) {

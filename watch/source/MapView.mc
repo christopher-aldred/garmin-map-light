@@ -9,8 +9,8 @@ import Toybox.WatchUi;
 class MapView extends WatchUi.View {
     private const ZOOM_WIDTHS = [300, 600, 1200] as Array<Number>;
     private const TURN_ZOOM_WIDTH = 170;
-    private const SHORTEST_TIMER_MILLIS = 50;
-    private const OFFBEAT_MILLIS = 75;
+    private const BEAT_MILLIS = 67;
+    private const OFFBEAT_MILLIS = 100;
     private const DIM_REDRAW_MILLIS = 10000;
     private const TURN_COLOUR = 0xFFD400;
     private const OFF_ROUTE_COLOUR = 0xD9431A;
@@ -85,15 +85,14 @@ class MapView extends WatchUi.View {
         } else if (_page == 0 && hasMoved()) {
             WatchUi.requestUpdate();
         }
-        if (_shown && _canvas != null && _page == 0 && !_spinning && mode == System.DISPLAY_MODE_HIGH_POWER) {
+        if (_shown && _canvas != null && _page == 0 && !_spinning && mode != System.DISPLAY_MODE_OFF) {
             startTimer();
         }
     }
 
     function spin() as Void {
-        if (System.getDisplayMode() != System.DISPLAY_MODE_HIGH_POWER) {
+        if (System.getDisplayMode() == System.DISPLAY_MODE_OFF) {
             stop();
-            refresh();
             return;
         }
         _motion.turnTo(findHeading());
@@ -120,13 +119,13 @@ class MapView extends WatchUi.View {
         } else if (_canvas != null) {
             settle();
             _spinning = true;
-            _timer.start(method(:spin), SHORTEST_TIMER_MILLIS, true);
+            _timer.start(method(:spin), BEAT_MILLIS, true);
             _offbeatTimer.start(method(:startOffbeat), OFFBEAT_MILLIS, false);
         }
     }
 
     function startOffbeat() as Void {
-        _offbeatTimer.start(method(:spin), SHORTEST_TIMER_MILLIS, true);
+        _offbeatTimer.start(method(:spin), BEAT_MILLIS, true);
         spin();
     }
 

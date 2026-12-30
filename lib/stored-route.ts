@@ -1,3 +1,4 @@
+import type { Relief } from "./relief.js";
 import type { RoutePack } from "./route-pack.js";
 
 export const MAX_STORED_BYTES = 30_000;
@@ -14,6 +15,14 @@ const isLayer = (value: unknown): value is number[][] =>
   Array.isArray(value) &&
   value.every((line) => isNumbers(line) && line.length % 2 === 0);
 
+function readRelief(value: unknown): Relief | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { contours, mainContours, cliffs } = value as Record<string, unknown>;
+  if (!isLayer(contours) || !isLayer(mainContours) || !isLayer(cliffs))
+    return null;
+  return { contours, mainContours, cliffs };
+}
+
 export function readStoredRoute(value: unknown): RoutePack | null {
   if (typeof value !== "object" || value === null) return null;
   const {
@@ -27,6 +36,7 @@ export function readStoredRoute(value: unknown): RoutePack | null {
     streams,
     water,
     woods,
+    relief,
   } = value as Record<string, unknown>;
   if (typeof name !== "string" || !name || name.length > 40) return null;
   if (!isNumbers(origin) || origin.length !== 2) return null;
@@ -35,6 +45,8 @@ export function readStoredRoute(value: unknown): RoutePack | null {
   if (!isNumbers(heights) || heights.length > MAX_HEIGHTS) return null;
   if (!isLayer(roads) || !isLayer(paths) || !isLayer(streams)) return null;
   if (!isLayer(water) || !isLayer(woods)) return null;
+  const checked = relief === undefined ? undefined : readRelief(relief);
+  if (checked === null) return null;
   return {
     name,
     origin: [origin[0], origin[1]],
@@ -46,6 +58,7 @@ export function readStoredRoute(value: unknown): RoutePack | null {
     streams,
     water,
     woods,
+    ...(checked && { relief: checked }),
   };
 }
 

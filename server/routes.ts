@@ -10,6 +10,7 @@ import {
 
 export const MAX_PER_WATCH = 10;
 const MAX_ROUTES = 1000;
+const MAX_UPLOAD_LETTERS = MAX_STORED_BYTES * 4;
 export const REQUESTS_PER_MINUTE = 120;
 
 export type SavedRoute = {
@@ -100,7 +101,7 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
 
   async function add(code: string, request: Request) {
     const text = await request.text();
-    if (text.length > MAX_STORED_BYTES * 2)
+    if (text.length > MAX_UPLOAD_LETTERS)
       return answer(413, { error: "That route is too big for the watch." });
     let body: unknown;
     try {
@@ -122,11 +123,16 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     return answer(200, { id });
   }
 
-  async function load(code: string, id: string, part: number) {
+  async function load(
+    code: string,
+    id: string,
+    part: number,
+    withRelief: boolean,
+  ) {
     const saved = await files.read(code, id);
     if (!saved || saved.removing)
       return answer(404, { error: "That route was removed." });
-    const parts = splitRoute(saved.pack);
+    const parts = splitRoute(saved.pack, withRelief);
     if (!parts[part]) return answer(400, { error: "There's no such part." });
     if (part === parts.length - 1 && !saved.loaded)
       await change(code, id, { loaded: true });
@@ -150,8 +156,9 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
       if (request.method === "POST") return add(code, request);
     } else if (/^[0-9a-f]{8}$/.test(id)) {
       if (request.method === "GET") {
-        const part = new URL(request.url).searchParams.get("part");
-        return load(code, id, Number(part ?? NaN));
+        const asked = new URL(request.url).searchParams;
+        const part = Number(asked.get("part") ?? NaN);
+        return load(code, id, part, asked.has("relief"));
       }
       if (request.method === "DELETE") return remove(code, id);
     } else if (id === "watch" && request.method === "POST") {

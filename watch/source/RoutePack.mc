@@ -17,6 +17,9 @@ class RoutePack {
     var streams as Layer;
     var water as Layer;
     var woods as Layer;
+    var contours as Layer;
+    var mainContours as Layer;
+    var cliffs as Layer;
     private var _origin as Line;
 
     function initialize(data as PackData) {
@@ -30,7 +33,14 @@ class RoutePack {
         streams = data["streams"] as Layer;
         water = data["water"] as Layer;
         woods = data["woods"] as Layer;
+        contours = optionalLayer(data["contours"] as Layer?);
+        mainContours = optionalLayer(data["mainContours"] as Layer?);
+        cliffs = optionalLayer(data["cliffs"] as Layer?);
         _origin = data["origin"] as Line;
+    }
+
+    private function optionalLayer(layer as Layer?) as Layer {
+        return layer != null ? layer : [] as Layer;
     }
 
     function toMetres(degrees as Array<Double>) as Array<Float> {

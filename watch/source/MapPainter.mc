@@ -9,6 +9,12 @@ class MapPainter {
     private const DASH_STEP = 12 * Layout.SCALE;
     private const MAX_DASHES = 500;
     private const EDGE = 8;
+    private const TICK = 7 * Layout.SCALE;
+    private const TICK_STEP = 8 * Layout.SCALE;
+    private const MAX_TICKS = 300;
+    private const CONTOUR_COLOUR = 0x5F4A33;
+    private const MAIN_CONTOUR_COLOUR = 0x8F6C3C;
+    private const CLIFF_COLOUR = 0xE0E0E0;
     private const ROUTE_COLOUR = 0xFFD400;
     private const WALKED_COLOUR = 0x777777;
     private const ROAD_COLOUR = 0xC9C9C9;
@@ -31,6 +37,7 @@ class MapPainter {
     private var _maxX as Float;
     private var _maxY as Float;
     private var _dashesLeft as Number = MAX_DASHES;
+    private var _ticksLeft as Number = MAX_TICKS;
 
     function initialize(dc as Dc, centreX as Number, centreY as Number, top as Number, x as Float, y as Float, heading as Float, scale as Float) {
         _dc = dc;
@@ -56,10 +63,57 @@ class MapPainter {
 
     function drawMap(pack as RoutePack, bold as Boolean, dashed as Boolean) as Void {
         fillLayer(pack.woods, WOOD_COLOUR);
+        if (Layout.SHOWS_RELIEF) {
+            drawContours(pack, bold);
+        }
         drawLayer(pack.streams, STREAM_COLOUR, bold ? 3 : 2, false);
         fillLayer(pack.water, WATER_COLOUR);
         drawLayer(pack.roads, ROAD_COLOUR, bold ? 7 : 4, false);
         drawLayer(pack.paths, PATH_COLOUR, bold ? 3 : 2, dashed);
+        if (Layout.SHOWS_RELIEF) {
+            drawCliffs(pack.cliffs, bold);
+        }
+    }
+
+    private function drawContours(pack as RoutePack, bold as Boolean) as Void {
+        if (bold) {
+            drawLayer(pack.contours, CONTOUR_COLOUR, 1, false);
+        }
+        drawLayer(pack.mainContours, MAIN_CONTOUR_COLOUR, bold ? 2 : 1, false);
+    }
+
+    private function drawCliffs(cliffs as Layer, ticked as Boolean) as Void {
+        drawLayer(cliffs, CLIFF_COLOUR, 2, false);
+        var visible = ticked ? pickVisible(cliffs) : [] as Layer;
+        for (var i = 0; i < visible.size(); i++) {
+            var line = visible[i];
+            var toTick = TICK_STEP / 2;
+            for (var j = BOUNDS_LENGTH + 2; j < line.size(); j += 2) {
+                var fromX = screenX(line[j - 2], line[j - 1]);
+                var fromY = screenY(line[j - 2], line[j - 1]);
+                toTick = drawTicks(fromX, fromY, screenX(line[j], line[j + 1]), screenY(line[j], line[j + 1]), toTick);
+            }
+        }
+    }
+
+    private function drawTicks(fromX as Float, fromY as Float, toX as Float, toY as Float, toTick as Float) as Float {
+        var dx = toX - fromX;
+        var dy = toY - fromY;
+        var length = Math.sqrt(dx * dx + dy * dy).toFloat();
+        while (toTick < length && _ticksLeft > 0) {
+            var x = fromX + dx * toTick / length;
+            var y = fromY + dy * toTick / length;
+            if (isOnScreen(x, y)) {
+                _dc.drawLine(x, y, x - dy * TICK / length, y + dx * TICK / length);
+                _ticksLeft--;
+            }
+            toTick += TICK_STEP;
+        }
+        return toTick - length;
+    }
+
+    private function isOnScreen(x as Float, y as Float) as Boolean {
+        return x >= 0 && y >= 0 && x <= _dc.getWidth() && y <= _dc.getHeight();
     }
 
     function drawRoute(line as RouteLine, walked as Float, bold as Boolean) as Void {

@@ -1,3 +1,4 @@
+import type { Relief } from "./relief.js";
 import { MAX_STORED_BYTES } from "./stored-route.js";
 
 export type LatLon = { lat: number; lon: number };
@@ -25,6 +26,7 @@ export type RoutePack = {
   streams: number[][];
   water: number[][];
   woods: number[][];
+  relief?: Relief;
 };
 
 const LAYERS = ["roads", "paths", "streams", "water", "woods"] as const;
@@ -151,7 +153,7 @@ function pointAt(line: Point[], target: number): Point {
   return line[line.length - 1];
 }
 
-function simplify(line: Point[], tolerance: number): Point[] {
+export function simplify(line: Point[], tolerance: number): Point[] {
   if (line.length < 3) return line;
   const first = line[0];
   const last = line[line.length - 1];
@@ -288,13 +290,15 @@ function withBounds(points: Point[]): number[] {
 }
 
 function packLine(line: Point[], bounds: Bounds, tolerance: number) {
-  return clipLine(line, bounds).flatMap((piece) => {
-    const simple = simplify(piece, tolerance);
-    const chunks: number[][] = [];
-    for (let i = 0; i < simple.length - 1; i += LINE_CHUNK - 1)
-      chunks.push(withBounds(simple.slice(i, i + LINE_CHUNK)));
-    return chunks;
-  });
+  return clipLine(line, bounds).flatMap((piece) => chunkLine(piece, tolerance));
+}
+
+export function chunkLine(line: Point[], tolerance: number): number[][] {
+  const simple = simplify(line, tolerance);
+  const chunks: number[][] = [];
+  for (let i = 0; i < simple.length - 1; i += LINE_CHUNK - 1)
+    chunks.push(withBounds(simple.slice(i, i + LINE_CHUNK)));
+  return chunks;
 }
 
 function packPolygon(ring: Point[], bounds: Bounds, tolerance: number) {
@@ -311,20 +315,24 @@ function packPolygon(ring: Point[], bounds: Bounds, tolerance: number) {
 
 const NUMBER_BYTES = 5;
 
+export const layerBytes = (layer: number[][]) =>
+  layer.reduce((sum, line) => sum + (line.length + 1) * NUMBER_BYTES, 0);
+
 export const storedBytes = (pack: RoutePack) =>
-  [
+  200 +
+  layerBytes([
     pack.route,
     pack.turns,
     pack.heights,
     ...LAYERS.flatMap((layer) => pack[layer]),
-  ].reduce((sum, line) => sum + (line.length + 1) * NUMBER_BYTES, 200);
+  ]);
+
+export const countLayerPoints = (layer: number[][]) =>
+  layer.reduce((sum, line) => sum + (line.length - BOUNDS_LENGTH) / 2, 0);
 
 export const countPoints = (pack: RoutePack) =>
   pack.route.length / 2 +
-  LAYERS.flatMap((layer) => pack[layer]).reduce(
-    (sum, line) => sum + (line.length - BOUNDS_LENGTH) / 2,
-    0,
-  );
+  countLayerPoints(LAYERS.flatMap((layer) => pack[layer]));
 
 function simplifyRoute(line: Point[], tolerance: number): Point[] {
   const simple = simplify(line, tolerance);
@@ -359,7 +367,7 @@ function keepNearest(pack: RoutePack, route: Point[]): RoutePack {
   return kept;
 }
 
-function offRoute(line: number[], route: Point[]): number {
+export function offRoute(line: number[], route: Point[]): number {
   let off = Infinity;
   for (let i = BOUNDS_LENGTH; i < line.length; i += 2)
     off = Math.min(off, nearestOnLine([line[i], line[i + 1]], route).off);

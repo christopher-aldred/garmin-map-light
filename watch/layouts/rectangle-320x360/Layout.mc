@@ -4,6 +4,7 @@ import Toybox.Lang;
 module Layout {
     const SCALE = 1.0;
     const SPINS_MAP = false;
+    const SHOWS_RELIEF = false;
     const CANVAS_SIZE = 0;
     const CANVAS_SPARE = 0;
     const REDRAW_PIXELS = 2.0;

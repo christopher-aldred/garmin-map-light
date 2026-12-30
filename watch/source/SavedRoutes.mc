@@ -6,6 +6,8 @@ typedef SavedRoute as Dictionary<String, String or Number>;
 class SavedRoutes {
     private const LIST_KEY = "routes";
     private const ROUTE_KEY = "route";
+    private const RELIEF_KEY = "relief";
+    private const RELIEF_LAYERS = ["contours", "mainContours", "cliffs"] as Array<String>;
     private const OLD_ID = "";
     private const SAME_METRES = 2;
 
@@ -22,8 +24,16 @@ class SavedRoutes {
     }
 
     function open(route as SavedRoute) as RoutePack? {
-        var data = read(route["id"] as String);
-        return data != null ? new RoutePack(data) : null;
+        var id = route["id"] as String;
+        var data = read(id);
+        if (data == null) {
+            return null;
+        }
+        var relief = Application.Storage.getValue(RELIEF_KEY + id) as PackData?;
+        if (relief != null) {
+            moveRelief(relief, data);
+        }
+        return new RoutePack(data);
     }
 
     function ids() as Array<String> {
@@ -39,11 +49,16 @@ class SavedRoutes {
 
     function add(id as String, data as PackData) as Boolean {
         var route = describe(id, data);
+        var relief = {} as PackData;
+        moveRelief(data, relief);
         try {
-            Application.Storage.setValue(ROUTE_KEY + id, data as Dictionary<Application.Storage.KeyType, Application.Storage.ValueType>);
+            write(ROUTE_KEY + id, data);
+            if (relief.size() > 0) {
+                write(RELIEF_KEY + id, relief);
+            }
             saveList(([route] as Array<SavedRoute>).addAll(list) as Array<SavedRoute>);
         } catch (error instanceof Lang.StorageFullException) {
-            Application.Storage.deleteValue(ROUTE_KEY + id);
+            erase(id);
             return false;
         }
         if (hasOldCopyOf(route)) {
@@ -60,7 +75,26 @@ class SavedRoutes {
             }
         }
         saveList(kept);
+        erase(id);
+    }
+
+    private function moveRelief(from as PackData, to as PackData) as Void {
+        for (var i = 0; i < RELIEF_LAYERS.size(); i++) {
+            var layer = from[RELIEF_LAYERS[i]];
+            if (layer != null) {
+                to[RELIEF_LAYERS[i]] = layer;
+                from.remove(RELIEF_LAYERS[i]);
+            }
+        }
+    }
+
+    private function write(key as String, data as PackData) as Void {
+        Application.Storage.setValue(key, data as Dictionary<Application.Storage.KeyType, Application.Storage.ValueType>);
+    }
+
+    private function erase(id as String) as Void {
         Application.Storage.deleteValue(ROUTE_KEY + id);
+        Application.Storage.deleteValue(RELIEF_KEY + id);
     }
 
     private function hasOldCopyOf(route as SavedRoute) as Boolean {

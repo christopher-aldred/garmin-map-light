@@ -5,6 +5,7 @@ import Toybox.Math;
 module Layout {
     const SCALE = 1.35;
     const SPINS_MAP = true;
+    const SHOWS_RELIEF = true;
     const CANVAS_SIZE = 600;
     const CANVAS_SPARE = 20;
     const REDRAW_PIXELS = 0.5;

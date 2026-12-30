@@ -153,7 +153,11 @@ class RouteStore {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         };
-        Communications.makeWebRequest(address() + "/" + _id, {"part" => _part}, options, method(:onRoute));
+        var asked = {"part" => _part} as Dictionary<Object, Object>;
+        if (Layout.SHOWS_RELIEF) {
+            asked["relief"] = 1;
+        }
+        Communications.makeWebRequest(address() + "/" + _id, asked, options, method(:onRoute));
     }
 
     private function addPart(part as PackData) as Void {
