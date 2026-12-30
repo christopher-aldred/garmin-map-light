@@ -31,7 +31,9 @@ class RouteFollower {
     private const FAR_METRES = 150;
     private const FAR_FIXES = 4;
     private const LOOK_BACK = 50;
-    private const LOOK_AHEAD = 100;
+    private const LOOK_AHEAD = 100.0;
+    private const AT_START_METRES = 70;
+    private const FOLLOWED_METRES = 200;
     private const WRONG_WAY_METRES = 25.0;
     private const RIGHT_WAY_METRES = 10.0;
     private const JUMP_METRES = 30;
@@ -48,6 +50,8 @@ class RouteFollower {
     var turnIndex as Number = 0;
 
     private var _turns as Line;
+    private var _lookAhead as Float;
+    private var _joinedAt as Float = 0.0;
     private var _furthest as Float = 0.0;
     private var _nearest as RouteMatch = new RouteMatch();
     private var _likeliest as RouteMatch = new RouteMatch();
@@ -60,6 +64,7 @@ class RouteFollower {
     function initialize(route as Line, turns as Line) {
         line = new RouteLine(route);
         _turns = turns;
+        _lookAhead = least(LOOK_AHEAD, line.length / 3);
     }
 
     function update(x as Float, y as Float) as RouteEvent {
@@ -97,15 +102,14 @@ class RouteFollower {
 
     private function follow(x as Float, y as Float) as RouteEvent {
         var from = line.findSegment(match.along - LOOK_BACK);
-        search(x, y, from, match.along + LOOK_AHEAD, from);
+        search(x, y, from, match.along + _lookAhead, from);
         var near = _likeliest;
         if (near.off > OFF_METRES) {
             _strayFixes += 1;
             if (_strayFixes >= OFF_FIXES) {
                 onRoute = false;
                 forgetWrongWay();
-                search(x, y, 2, line.length, 2);
-                match = _nearest;
+                match = findPlace(x, y);
                 return EVENT_OFF_ROUTE;
             }
             return EVENT_NONE;
@@ -147,13 +151,14 @@ class RouteFollower {
     }
 
     private function rejoin(x as Float, y as Float) as RouteEvent {
-        search(x, y, 2, line.length, line.findSegment(_furthest - LOOK_BACK));
-        var near = _likeliest.off <= BACK_ON_METRES ? _likeliest : _nearest;
-        match = near;
-        if (near.off > BACK_ON_METRES) {
+        match = findPlace(x, y);
+        if (match.off > BACK_ON_METRES) {
             return EVENT_NONE;
         }
         var wasJoined = joined;
+        if (!wasJoined) {
+            _joinedAt = match.along;
+        }
         joined = true;
         onRoute = true;
         _furthest = match.along;
@@ -165,9 +170,50 @@ class RouteFollower {
         return event;
     }
 
+    private function findPlace(x as Float, y as Float) as RouteMatch {
+        var from = line.findSegment(_furthest - LOOK_BACK);
+        search(x, y, 2, line.length, from);
+        var near = _likeliest.off <= BACK_ON_METRES ? _likeliest : _nearest;
+        if (!skipsToFinish(near.along, x, y)) {
+            return near;
+        }
+        search(x, y, from, _furthest + _lookAhead, from);
+        return _nearest;
+    }
+
+    private function skipsToFinish(along as Float, x as Float, y as Float) as Boolean {
+        return along > line.length - _lookAhead && along - _furthest > line.length / 2 && isNear(_furthest, x, y);
+    }
+
+    private function isNear(along as Float, x as Float, y as Float) as Boolean {
+        var place = line.pointAt(along);
+        return distance(x - place[0], y - place[1]) <= AT_START_METRES;
+    }
+
+    private function hasOnlyReachedTheStart() as Boolean {
+        return match.along - _joinedAt < least(FOLLOWED_METRES, line.length / 3) && isNear(0.0, match.x, match.y);
+    }
+
+    private function startAgain() as Void {
+        joined = false;
+        onRoute = false;
+        _furthest = 0.0;
+        _soonAlerted = -1;
+        _nowAlerted = -1;
+        forgetWrongWay();
+    }
+
+    private function least(a as Numeric, b as Numeric) as Float {
+        return (a < b ? a : b).toFloat();
+    }
+
     private function checkProgress() as RouteEvent {
         if (metresLeft() <= ARRIVED_METRES) {
             if (arrived) {
+                return EVENT_NONE;
+            }
+            if (hasOnlyReachedTheStart()) {
+                startAgain();
                 return EVENT_NONE;
             }
             arrived = true;
