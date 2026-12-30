@@ -1,0 +1,176 @@
+:root {
+  color-scheme: light dark;
+  font:
+    17px/1.5 system-ui,
+    sans-serif;
+  accent-color: #1f6b3a;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+label {
+  display: block;
+  margin-top: 1.5rem;
+  font-weight: 600;
+}
+input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.7rem;
+  font: inherit;
+  border: 1px solid #8a8a8a;
+  border-radius: 8px;
+}
+.hint,
+footer {
+  margin: 0.4rem 0 0;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+footer {
+  margin-top: 3rem;
+}
+h2 {
+  margin: 2.5rem 0 0;
+  font-size: 1.15rem;
+}
+ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #8a8a8a66;
+}
+li strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+li span {
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+aside button {
+  margin-top: 1rem;
+}
+[hidden] {
+  display: none !important;
+}
+#send button {
+  width: 100%;
+  margin-top: 1.25rem;
+}
+.or {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  opacity: 0.75;
+}
+#send .or + button {
+  margin-top: 0.75rem;
+}
+button {
+  padding: 0.8rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #1f6b3a;
+  border: 0;
+  border-radius: 8px;
+}
+.plain,
+li button {
+  color: inherit;
+  background: none;
+  border: 1px solid #8a8a8a;
+}
+li button {
+  padding: 0.5rem 0.8rem;
+}
+button:disabled {
+  opacity: 0.5;
+}
+dialog {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#map {
+  flex: 1;
+  touch-action: none;
+}
+#map.drawing {
+  cursor: crosshair;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+[aria-busy="true"]::before {
+  box-sizing: border-box;
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.5em;
+  vertical-align: -0.2em;
+  content: "";
+  border: 3px solid #1f6b3a40;
+  border-top-color: #1f6b3a;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+#map[aria-busy="true"]::before {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  width: 56px;
+  height: 56px;
+  margin: auto;
+  pointer-events: none;
+  background: #fffc;
+  border-width: 6px;
+}
+#tools {
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+}
+#advice {
+  min-height: 3em;
+  margin: 0;
+}
+.row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.row button {
+  flex: 1;
+  padding: 0.7rem 0.2rem;
+}
+.plain[aria-pressed="true"] {
+  color: #fff;
+  background: #1f6b3a;
+  border-color: #1f6b3a;
+}

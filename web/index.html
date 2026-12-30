@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Send a route to your watch</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon-192.png" />
+    <meta name="theme-color" content="#1f6b3a" />
+    <script type="module" src="upload.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Send a route to your watch</h1>
+      <p id="scan" hidden>
+        Open Map Nav on your watch, tap <b>Get route</b>, and scan the QR code
+        with your phone's camera.
+      </p>
+      <div id="send" hidden>
+        <form id="gpx">
+          <label for="file">GPX file</label>
+          <input id="file" name="file" type="file" required />
+          <button>Send route</button>
+        </form>
+        <p class="or">or</p>
+        <button id="draw" class="plain" type="button">Draw a route</button>
+        <form id="drawn" hidden>
+          <label for="name">Name your route</label>
+          <input id="name" name="name" maxlength="40" required />
+          <p class="hint" id="length"></p>
+          <button>Send route</button>
+          <button id="edit" class="plain" type="button">Change route</button>
+        </form>
+      </div>
+      <p id="status" role="status"></p>
+      <section hidden>
+        <h2>Routes for this watch</h2>
+        <ul></ul>
+        <p class="hint">
+          To load one, tap Get route on your watch, then tap the QR code. If
+          there's more than one, pick it from the list. Removing a route here
+          doesn't change the one already on your watch.
+        </p>
+      </section>
+      <aside hidden>
+        <h2>Share straight to this page</h2>
+        <p class="hint">
+          Install it, and it appears in your phone's share menu for GPX files.
+        </p>
+        <button type="button">Install</button>
+      </aside>
+      <footer>
+        Map data ©
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>,
+        heights from
+        <a
+          href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+          >Terrain Tiles</a
+        >
+      </footer>
+    </main>
+    <dialog aria-label="Draw a route">
+      <div id="map"></div>
+      <div id="tools">
+        <p id="advice" role="status"></p>
+        <div class="row">
+          <button id="move" class="plain" type="button">Move</button>
+          <button id="pen" class="plain" type="button">Draw</button>
+          <button id="undo" class="plain" type="button">Undo</button>
+          <button id="locate" class="plain" type="button">Find me</button>
+        </div>
+        <div class="row">
+          <button id="cancel" class="plain" type="button">Cancel</button>
+          <button id="use" type="button">Use route</button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

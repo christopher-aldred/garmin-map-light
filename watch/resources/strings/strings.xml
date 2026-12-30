@@ -1,0 +1,13 @@
+<strings>
+    <string id="AppName">Map Nav</string>
+    <string id="Site">approach-live.up.railway.app</string>
+    <string id="ChooseRoute">Choose route</string>
+    <string id="RecordAs">Record as</string>
+    <string id="Walk">Walk</string>
+    <string id="Run">Run</string>
+    <string id="Bike">Bike</string>
+    <string id="EndWalk">Finish?</string>
+    <string id="KeepGoing">Keep going</string>
+    <string id="SaveAndExit">Save and exit</string>
+    <string id="DiscardAndExit">Discard and exit</string>
+</strings>

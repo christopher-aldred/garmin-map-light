@@ -1,0 +1,532 @@
+import { MAX_STORED_BYTES } from "./stored-route.js";
+
+export type LatLon = { lat: number; lon: number };
+export type Point = [number, number];
+type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
+
+export type OsmElement = {
+  type: string;
+  id: number;
+  lat?: number;
+  lon?: number;
+  nodes?: number[];
+  tags?: Record<string, string>;
+  members?: { type: string; ref: number; role: string }[];
+};
+
+export type RoutePack = {
+  name: string;
+  origin: [number, number];
+  route: number[];
+  turns: number[];
+  heights: number[];
+  roads: number[][];
+  paths: number[][];
+  streams: number[][];
+  water: number[][];
+  woods: number[][];
+};
+
+const LAYERS = ["roads", "paths", "streams", "water", "woods"] as const;
+type Layers = Pick<RoutePack, (typeof LAYERS)[number]>;
+
+const METRES_PER_DEGREE = 111195;
+export const MARGIN = 300;
+export const MAX_POINTS = 1800;
+export const MAX_POLYGON_POINTS = 60;
+const DETAIL_STEPS: [number, number][] = [
+  [2, MARGIN],
+  [4, MARGIN],
+  [7, MARGIN],
+  [10, 150],
+  [15, 60],
+];
+const LINE_CHUNK = 24;
+const MAX_ROUTE_POINTS = 1000;
+const TURN_DEGREES = 35;
+const JUNCTION_REACH = 15;
+const TURN_SPACING = 20;
+const BOUNDS_LENGTH = 4;
+
+export const PATHS = new Set(
+  "path footway bridleway steps cycleway track pedestrian".split(" "),
+);
+export const ROADS = new Set(
+  "motorway trunk primary secondary tertiary unclassified residential living_street service road motorway_link trunk_link primary_link secondary_link tertiary_link".split(
+    " ",
+  ),
+);
+const STREAMS = new Set(["river", "stream", "canal"]);
+const CLUTTER = new Set(
+  "sidewalk crossing traffic_island link driveway parking_aisle drive-through".split(
+    " ",
+  ),
+);
+
+export function readGpx(xml: string): LatLon[] {
+  const read = (tag: string) =>
+    [...xml.matchAll(new RegExp(`<${tag}\\s([^>]*)>`, "g"))].map(
+      ([, attributes]) => ({
+        lat: Number(/\blat=["']([^"']+)/.exec(attributes)?.[1]),
+        lon: Number(/\blon=["']([^"']+)/.exec(attributes)?.[1]),
+      }),
+    );
+  const track = read("trkpt");
+  const points = track.length ? track : read("rtept");
+  if (points.length < 2)
+    throw new Error("The GPX file has no track or route with two points.");
+  if (points.some(({ lat, lon }) => !isFinite(lat) || !isFinite(lon)))
+    throw new Error("The GPX file has a point without a position.");
+  return points;
+}
+
+export function routeName(xml: string): string | null {
+  const name = /<(?:trk|rte|metadata)>\s*<name>([^<]*)<\/name>/.exec(xml)?.[1];
+  return name?.trim() || null;
+}
+
+export function projection(origin: LatLon) {
+  const lonScale = METRES_PER_DEGREE * Math.cos((origin.lat * Math.PI) / 180);
+  return {
+    toMetres: ({ lat, lon }: LatLon): Point => [
+      (lon - origin.lon) * lonScale,
+      (lat - origin.lat) * METRES_PER_DEGREE,
+    ],
+    toDegrees: ([x, y]: Point): LatLon => ({
+      lat: origin.lat + y / METRES_PER_DEGREE,
+      lon: origin.lon + x / lonScale,
+    }),
+  };
+}
+
+export const distance = (a: Point, b: Point) =>
+  Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+export function lineLength(points: LatLon[]): number {
+  if (!points.length) return 0;
+  const line = points.map(projection(points[0]).toMetres);
+  return line.reduce(
+    (sum, point, i) => sum + (i ? distance(line[i - 1], point) : 0),
+    0,
+  );
+}
+
+function nearestOnSegment(point: Point, a: Point, b: Point): Point {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const lengthSquared = dx * dx + dy * dy;
+  if (!lengthSquared) return a;
+  const t = ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / lengthSquared;
+  const clamped = Math.max(0, Math.min(1, t));
+  return [a[0] + clamped * dx, a[1] + clamped * dy];
+}
+
+function nearestOnLine(point: Point, line: Point[]) {
+  let best = { off: Infinity, along: 0 };
+  let along = 0;
+  for (let i = 1; i < line.length; i++) {
+    const nearest = nearestOnSegment(point, line[i - 1], line[i]);
+    const off = distance(point, nearest);
+    if (off < best.off)
+      best = { off, along: along + distance(line[i - 1], nearest) };
+    along += distance(line[i - 1], line[i]);
+  }
+  return best;
+}
+
+function pointAt(line: Point[], target: number): Point {
+  let left = Math.max(0, target);
+  for (let i = 1; i < line.length; i++) {
+    const length = distance(line[i - 1], line[i]);
+    if (left <= length && length > 0) {
+      const t = left / length;
+      const [ax, ay] = line[i - 1];
+      return [ax + t * (line[i][0] - ax), ay + t * (line[i][1] - ay)];
+    }
+    left -= length;
+  }
+  return line[line.length - 1];
+}
+
+function simplify(line: Point[], tolerance: number): Point[] {
+  if (line.length < 3) return line;
+  const first = line[0];
+  const last = line[line.length - 1];
+  let furthest = 0;
+  let split = 0;
+  for (let i = 1; i < line.length - 1; i++) {
+    const off = distance(line[i], nearestOnSegment(line[i], first, last));
+    if (off > furthest) {
+      furthest = off;
+      split = i;
+    }
+  }
+  if (furthest <= tolerance) return [first, last];
+  return [
+    ...simplify(line.slice(0, split + 1), tolerance).slice(0, -1),
+    ...simplify(line.slice(split), tolerance),
+  ];
+}
+
+function clipPolygon(polygon: Point[], bounds: Bounds): Point[] {
+  const edges: [0 | 1, number, 1 | -1][] = [
+    [0, bounds.minX, 1],
+    [0, bounds.maxX, -1],
+    [1, bounds.minY, 1],
+    [1, bounds.maxY, -1],
+  ];
+  return edges.reduce<Point[]>((points, [axis, limit, sign]) => {
+    const inside = (point: Point) => (point[axis] - limit) * sign >= 0;
+    return points.flatMap((point, i) => {
+      const previous = points[(i + points.length - 1) % points.length];
+      if (inside(point) === inside(previous))
+        return inside(point) ? [point] : [];
+      const t = (limit - previous[axis]) / (point[axis] - previous[axis]);
+      const crossing: Point = [
+        previous[0] + t * (point[0] - previous[0]),
+        previous[1] + t * (point[1] - previous[1]),
+      ];
+      return inside(point) ? [crossing, point] : [crossing];
+    });
+  }, polygon);
+}
+
+function clipLine(line: Point[], bounds: Bounds): Point[][] {
+  const pieces: Point[][] = [];
+  let piece: Point[] = [];
+  for (let i = 1; i < line.length; i++) {
+    const clipped = clipSegment(line[i - 1], line[i], bounds);
+    if (!clipped) continue;
+    const end = piece[piece.length - 1];
+    if (!end || distance(end, clipped[0]) > 0.01) {
+      piece = [clipped[0]];
+      pieces.push(piece);
+    }
+    piece.push(clipped[1]);
+  }
+  return pieces;
+}
+
+function clipSegment(a: Point, b: Point, bounds: Bounds) {
+  let enter = 0;
+  let leave = 1;
+  const delta: Point = [b[0] - a[0], b[1] - a[1]];
+  const limits: [number, number][] = [
+    [-delta[0], a[0] - bounds.minX],
+    [delta[0], bounds.maxX - a[0]],
+    [-delta[1], a[1] - bounds.minY],
+    [delta[1], bounds.maxY - a[1]],
+  ];
+  for (const [direction, room] of limits) {
+    if (direction === 0 && room < 0) return null;
+    if (direction < 0) enter = Math.max(enter, room / direction);
+    if (direction > 0) leave = Math.min(leave, room / direction);
+  }
+  if (enter >= leave) return null;
+  const at = (t: number): Point => [a[0] + t * delta[0], a[1] + t * delta[1]];
+  return [at(enter), at(leave)] as const;
+}
+
+function joinRings(lines: number[][]): number[][] {
+  const open = lines.map((line) => [...line]);
+  const rings: number[][] = [];
+  while (open.length) {
+    const ring = open.pop() ?? [];
+    let extended = true;
+    while (ring[0] !== ring[ring.length - 1] && extended) {
+      const end = ring[ring.length - 1];
+      const next = open.findIndex(
+        (line) => line[0] === end || line[line.length - 1] === end,
+      );
+      extended = next >= 0;
+      if (!extended) continue;
+      const [line] = open.splice(next, 1);
+      ring.push(...(line[0] === end ? line : line.reverse()).slice(1));
+    }
+    if (ring.length > 3 && ring[0] === ring[ring.length - 1]) rings.push(ring);
+  }
+  return rings;
+}
+
+export function joinWays(ways: number[][]): number[][] {
+  const byEnd = new Map<number, number[][]>();
+  for (const way of ways)
+    for (const end of new Set([way[0], way[way.length - 1]]))
+      byEnd.set(end, [...(byEnd.get(end) ?? []), way]);
+  const used = new Set<number[]>();
+  const extend = (line: number[]) => {
+    for (;;) {
+      const end = line[line.length - 1];
+      const next = byEnd.get(end)?.find((way) => !used.has(way));
+      if (!next) return line;
+      used.add(next);
+      const onward = next[0] === end ? next : [...next].reverse();
+      line.push(...onward.slice(1));
+    }
+  };
+  return ways.flatMap((way) => {
+    if (used.has(way)) return [];
+    used.add(way);
+    return [extend(extend([...way]).reverse())];
+  });
+}
+
+function withBounds(points: Point[]): number[] {
+  const rounded = points.map(([x, y]) => [Math.round(x), Math.round(y)]);
+  const xs = rounded.map(([x]) => x);
+  const ys = rounded.map(([, y]) => y);
+  return [
+    Math.min(...xs),
+    Math.min(...ys),
+    Math.max(...xs),
+    Math.max(...ys),
+    ...rounded.flat(),
+  ];
+}
+
+function packLine(line: Point[], bounds: Bounds, tolerance: number) {
+  return clipLine(line, bounds).flatMap((piece) => {
+    const simple = simplify(piece, tolerance);
+    const chunks: number[][] = [];
+    for (let i = 0; i < simple.length - 1; i += LINE_CHUNK - 1)
+      chunks.push(withBounds(simple.slice(i, i + LINE_CHUNK)));
+    return chunks;
+  });
+}
+
+function packPolygon(ring: Point[], bounds: Bounds, tolerance: number) {
+  const clipped = clipPolygon(ring.slice(0, -1), bounds);
+  if (clipped.length < 3) return [];
+  let limit = tolerance;
+  let simple = simplify(clipped, limit);
+  while (simple.length > MAX_POLYGON_POINTS) {
+    limit *= 1.5;
+    simple = simplify(clipped, limit);
+  }
+  return simple.length < 3 ? [] : [withBounds(simple)];
+}
+
+const NUMBER_BYTES = 5;
+
+export const storedBytes = (pack: RoutePack) =>
+  [
+    pack.route,
+    pack.turns,
+    pack.heights,
+    ...LAYERS.flatMap((layer) => pack[layer]),
+  ].reduce((sum, line) => sum + (line.length + 1) * NUMBER_BYTES, 200);
+
+export const countPoints = (pack: RoutePack) =>
+  pack.route.length / 2 +
+  LAYERS.flatMap((layer) => pack[layer]).reduce(
+    (sum, line) => sum + (line.length - BOUNDS_LENGTH) / 2,
+    0,
+  );
+
+function simplifyRoute(line: Point[], tolerance: number): Point[] {
+  const simple = simplify(line, tolerance);
+  return simple.length <= MAX_ROUTE_POINTS
+    ? simple
+    : simplifyRoute(line, tolerance * 1.5);
+}
+
+const fits = (pack: RoutePack) =>
+  countPoints(pack) <= MAX_POINTS && storedBytes(pack) <= MAX_STORED_BYTES;
+
+function keepNearest(pack: RoutePack, route: Point[]): RoutePack {
+  const layers: Layers = {
+    roads: [],
+    paths: [],
+    streams: [],
+    water: [],
+    woods: [],
+  };
+  const kept: RoutePack = { ...pack, ...layers };
+  let points = countPoints(kept);
+  let bytes = storedBytes(kept);
+  const pieces = LAYERS.flatMap((layer) =>
+    pack[layer].map((line) => ({ layer, line, off: offRoute(line, route) })),
+  ).sort((a, b) => a.off - b.off);
+  for (const { layer, line } of pieces) {
+    points += (line.length - BOUNDS_LENGTH) / 2;
+    bytes += (line.length + 1) * NUMBER_BYTES;
+    if (points > MAX_POINTS || bytes > MAX_STORED_BYTES) break;
+    kept[layer].push(line);
+  }
+  return kept;
+}
+
+function offRoute(line: number[], route: Point[]): number {
+  let off = Infinity;
+  for (let i = BOUNDS_LENGTH; i < line.length; i += 2)
+    off = Math.min(off, nearestOnLine([line[i], line[i + 1]], route).off);
+  return off;
+}
+
+type Way = { nodes: number[]; line: Point[]; tags: Record<string, string> };
+
+function findTurns(route: Point[], ways: Way[]): number[] {
+  const walkable = ways.filter(
+    ({ tags }) => PATHS.has(tags.highway) || ROADS.has(tags.highway),
+  );
+  const branches = new Map<number, { at: Point; count: number }>();
+  for (const { nodes, line } of walkable)
+    nodes.forEach((node, i) => {
+      const seen = branches.get(node) ?? { at: line[i], count: 0 };
+      seen.count += i > 0 && i < nodes.length - 1 ? 2 : 1;
+      branches.set(node, seen);
+    });
+
+  const length = route
+    .slice(1)
+    .reduce((sum, point, i) => sum + distance(route[i], point), 0);
+  const candidates = [...branches.values()]
+    .filter(({ count }) => count >= 3)
+    .map(({ at }) => nearestOnLine(at, route))
+    .filter(
+      ({ off, along }) =>
+        off <= JUNCTION_REACH &&
+        along > JUNCTION_REACH &&
+        along < length - JUNCTION_REACH,
+    )
+    .map(({ along }) => ({ along, bend: bendAt(route, along) }))
+    .filter(({ bend }) => Math.abs(bend) >= TURN_DEGREES)
+    .sort((a, b) => a.along - b.along);
+
+  const turns: typeof candidates = [];
+  for (const turn of candidates) {
+    const last = turns[turns.length - 1];
+    if (!last || turn.along - last.along > TURN_SPACING) turns.push(turn);
+    else if (Math.abs(turn.bend) > Math.abs(last.bend))
+      turns[turns.length - 1] = turn;
+  }
+  return turns.flatMap(({ along, bend }) => {
+    const after = pointAt(route, along + TURN_SPACING);
+    const onto = walkable.reduce(
+      (best, way) => {
+        const { off } = nearestOnLine(after, way.line);
+        return off < best.off ? { off, way } : best;
+      },
+      { off: Infinity, way: walkable[0] },
+    );
+    const ontoRoad = ROADS.has(onto.way.tags.highway);
+    return [Math.round(along), bend > 0 ? 1 : -1, ontoRoad ? 1 : 0];
+  });
+}
+
+function bendAt(route: Point[], along: number): number {
+  const before = pointAt(route, along - JUNCTION_REACH);
+  const at = pointAt(route, along);
+  const after = pointAt(route, along + JUNCTION_REACH);
+  const bearing = (a: Point, b: Point) =>
+    (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180) / Math.PI;
+  return ((bearing(at, after) - bearing(before, at) + 540) % 360) - 180;
+}
+
+export function makeRoutePack(
+  name: string,
+  gpx: LatLon[],
+  elements: OsmElement[],
+  heights: number[] = [],
+): RoutePack {
+  const origin = gpx[0];
+  const { toMetres } = projection(origin);
+  const fullRoute = gpx.map(toMetres);
+  const xs = fullRoute.map(([x]) => x);
+  const ys = fullRoute.map(([, y]) => y);
+  const bounds = {
+    minX: Math.min(...xs) - MARGIN,
+    minY: Math.min(...ys) - MARGIN,
+    maxX: Math.max(...xs) + MARGIN,
+    maxY: Math.max(...ys) + MARGIN,
+  };
+
+  const outline = simplify(fullRoute, 10);
+
+  const nodes = new Map<number, Point>();
+  for (const { type, id, lat, lon } of elements)
+    if (type === "node" && lat !== undefined && lon !== undefined)
+      nodes.set(id, toMetres({ lat, lon }));
+  const toLine = (ids: number[]) =>
+    ids.flatMap((id) => {
+      const point = nodes.get(id);
+      return point ? [point] : [];
+    });
+  const wayNodes = new Map<number, number[]>();
+  for (const { type, id, nodes: ids } of elements)
+    if (type === "way" && ids)
+      wayNodes.set(
+        id,
+        ids.filter((node) => nodes.has(node)),
+      );
+  const ways = elements.flatMap(({ type, id, tags }) => {
+    const ids = wayNodes.get(id);
+    if (type !== "way" || !tags || !ids || ids.length < 2) return [];
+    return [{ nodes: ids, line: toLine(ids), tags }];
+  });
+  const areas = elements.flatMap(({ type, tags, members }) => {
+    if (type !== "relation" || !tags || !members) return [];
+    const outer = members
+      .filter((member) => member.type === "way" && member.role !== "inner")
+      .flatMap(({ ref }) => {
+        const ids = wayNodes.get(ref);
+        return ids && ids.length > 1 ? [ids] : [];
+      });
+    return joinRings(outer).map((ring) => ({ line: toLine(ring), tags }));
+  });
+  const closed = [
+    ...ways.filter(({ nodes: ids }) => ids[0] === ids[ids.length - 1]),
+    ...areas,
+  ];
+  const isWater = (tags: Record<string, string>) => tags.natural === "water";
+  const isWood = (tags: Record<string, string>) =>
+    tags.natural === "wood" || tags.landuse === "forest";
+
+  const isClutter = (tags: Record<string, string>) =>
+    CLUTTER.has(tags.footway) || CLUTTER.has(tags.service);
+
+  const layersAt = (tolerance: number, reach: number): Layers => {
+    const lines = (wanted: (tags: Record<string, string>) => boolean) =>
+      joinWays(
+        ways
+          .filter(({ tags }) => wanted(tags) && !isClutter(tags))
+          .map(({ nodes: ids }) => ids),
+      )
+        .flatMap((ids) => packLine(toLine(ids), bounds, tolerance))
+        .filter((line) => offRoute(line, outline) <= reach);
+    const polygons = (wanted: (tags: Record<string, string>) => boolean) =>
+      closed
+        .filter(({ tags }) => wanted(tags))
+        .flatMap(({ line }) => packPolygon(line, bounds, tolerance * 2));
+    return {
+      roads: lines((tags) => ROADS.has(tags.highway)),
+      paths: lines((tags) => PATHS.has(tags.highway)),
+      streams: lines((tags) => STREAMS.has(tags.waterway)),
+      water: polygons(isWater),
+      woods: polygons(isWood),
+    };
+  };
+
+  const packAt = (tolerance: number, reach: number): RoutePack => {
+    const route = simplifyRoute(fullRoute, Math.min(tolerance, 4)).map(
+      ([x, y]): Point => [Math.round(x), Math.round(y)],
+    );
+    return {
+      name,
+      origin: [Math.round(origin.lat * 1e6), Math.round(origin.lon * 1e6)],
+      route: route.flat(),
+      turns: findTurns(route, ways),
+      heights,
+      ...layersAt(tolerance, reach),
+    };
+  };
+
+  let pack = packAt(...DETAIL_STEPS[0]);
+  for (const step of DETAIL_STEPS.slice(1))
+    if (!fits(pack)) pack = packAt(...step);
+  if (!fits(pack)) pack = keepNearest(pack, outline);
+  if (fits(pack)) return pack;
+  throw new Error(
+    "This route is too long for the watch. Split it into shorter ones.",
+  );
+}

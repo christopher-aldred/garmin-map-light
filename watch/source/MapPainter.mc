@@ -1,0 +1,324 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+
+class MapPainter {
+    private const BOUNDS_LENGTH = 4;
+    private const ARROW_HEAD = 14;
+    private const DASH = 7;
+    private const DASH_STEP = 12;
+    private const MAX_DASHES = 500;
+    private const EDGE = 8;
+    private const ROUTE_COLOUR = 0xFFD400;
+    private const WALKED_COLOUR = 0x777777;
+    private const ROAD_COLOUR = 0xC9C9C9;
+    private const PATH_COLOUR = 0xA89A80;
+    private const STREAM_COLOUR = 0x2468A8;
+    private const WATER_COLOUR = 0x17497C;
+    private const WOOD_COLOUR = 0x12351D;
+    private const OFF_ROUTE_COLOUR = 0xFF6A3D;
+
+    private var _dc as Dc;
+    private var _centreX as Number;
+    private var _centreY as Number;
+    private var _x as Float;
+    private var _y as Float;
+    private var _cos as Float;
+    private var _sin as Float;
+    private var _minX as Float;
+    private var _minY as Float;
+    private var _maxX as Float;
+    private var _maxY as Float;
+    private var _dashesLeft as Number = MAX_DASHES;
+
+    function initialize(dc as Dc, centreX as Number, centreY as Number, top as Number, x as Float, y as Float, heading as Float, scale as Float) {
+        _dc = dc;
+        _centreX = centreX;
+        _centreY = centreY;
+        _x = x;
+        _y = y;
+        _cos = (scale * Math.cos(heading)).toFloat();
+        _sin = (scale * Math.sin(heading)).toFloat();
+        var middleY = (top + dc.getHeight()) / 2 - centreY;
+        var halfWidth = dc.getWidth() / 2 + EDGE;
+        var halfHeight = (dc.getHeight() - top) / 2 + EDGE;
+        var square = scale * scale;
+        var middleMapX = x - middleY * _sin / square;
+        var middleMapY = y - middleY * _cos / square;
+        var reachX = (halfWidth * _cos.abs() + halfHeight * _sin.abs()) / square;
+        var reachY = (halfWidth * _sin.abs() + halfHeight * _cos.abs()) / square;
+        _minX = middleMapX - reachX;
+        _maxX = middleMapX + reachX;
+        _minY = middleMapY - reachY;
+        _maxY = middleMapY + reachY;
+    }
+
+    function drawMap(pack as RoutePack, bold as Boolean, dashed as Boolean) as Void {
+        fillLayer(pack.woods, WOOD_COLOUR);
+        drawLayer(pack.streams, STREAM_COLOUR, bold ? 3 : 2, false);
+        fillLayer(pack.water, WATER_COLOUR);
+        drawLayer(pack.roads, ROAD_COLOUR, bold ? 7 : 4, false);
+        drawLayer(pack.paths, PATH_COLOUR, bold ? 3 : 2, dashed);
+    }
+
+    function drawRoute(line as RouteLine, walked as Float, bold as Boolean) as Void {
+        var width = bold ? 7 : 5;
+        _dc.setPenWidth(width);
+        var route = line.points;
+        var here = line.findSegment(walked);
+        drawStretch(route, 2, here, WALKED_COLOUR, width);
+        var ax = route[here - 2];
+        var ay = route[here - 1];
+        var bx = route[here];
+        var by = route[here + 1];
+        var length = line.lengthOf(here);
+        var share = length > 0 ? (walked - line.startOf(here)) / length : 1.0;
+        var midX = ax + share * (bx - ax);
+        var midY = ay + share * (by - ay);
+        drawRoutePart(ax, ay, midX, midY, WALKED_COLOUR, width);
+        drawRoutePart(midX, midY, bx, by, ROUTE_COLOUR, width);
+        drawStretch(route, here + 2, route.size(), ROUTE_COLOUR, width);
+    }
+
+    private function drawStretch(route as Line, from as Number, to as Number, colour as ColorType, width as Number) as Void {
+        var dc = _dc;
+        var x = _x;
+        var y = _y;
+        var cos = _cos;
+        var sin = _sin;
+        var centreX = _centreX;
+        var centreY = _centreY;
+        var minX = _minX;
+        var minY = _minY;
+        var maxX = _maxX;
+        var maxY = _maxY;
+        var bx = route[from - 2];
+        var by = route[from - 1];
+        dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+        for (var i = from; i < to; i += 2) {
+            var ax = bx;
+            var ay = by;
+            bx = route[i];
+            by = route[i + 1];
+            if ((ax < minX && bx < minX) || (ax > maxX && bx > maxX) || (ay < minY && by < minY) || (ay > maxY && by > maxY)) {
+                continue;
+            }
+            var dx = ax - x;
+            var dy = ay - y;
+            var endDx = bx - x;
+            var endDy = by - y;
+            var endX = centreX + endDx * cos - endDy * sin;
+            var endY = centreY - endDx * sin - endDy * cos;
+            dc.drawLine(centreX + dx * cos - dy * sin, centreY - dx * sin - dy * cos, endX, endY);
+            dc.fillCircle(endX, endY, width / 2);
+        }
+    }
+
+    function isNear(x as Number, y as Number, metres as Float) as Boolean {
+        return x + metres >= _minX && x - metres <= _maxX && y + metres >= _minY && y - metres <= _maxY;
+    }
+
+    function drawTurnArrow(line as Array<Float>) as Void {
+        var points = [] as Array<Float>;
+        for (var i = 0; i < line.size(); i += 2) {
+            points.add(screenX(line[i], line[i + 1]));
+            points.add(screenY(line[i], line[i + 1]));
+        }
+        strokeArrow(points, Graphics.COLOR_BLACK, 11, 4);
+        strokeArrow(points, Graphics.COLOR_WHITE, 5, 0);
+    }
+
+    private function strokeArrow(points as Array<Float>, colour as ColorType, width as Number, border as Number) as Void {
+        _dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+        _dc.setPenWidth(width);
+        var last = points.size() - 2;
+        for (var i = 2; i <= last; i += 2) {
+            _dc.drawLine(points[i - 2], points[i - 1], points[i], points[i + 1]);
+            if (i < last) {
+                _dc.fillCircle(points[i], points[i + 1], width / 2);
+            }
+        }
+        var from = last - 2;
+        while (from > 0 && isShort(points, from, last)) {
+            from -= 2;
+        }
+        var dx = points[last] - points[from];
+        var dy = points[last + 1] - points[from + 1];
+        var length = Math.sqrt(dx * dx + dy * dy).toFloat();
+        if (length == 0) {
+            return;
+        }
+        var ux = dx / length;
+        var uy = dy / length;
+        var tip = ARROW_HEAD + border * 1.5;
+        var half = ARROW_HEAD * 0.75 + border * 1.4;
+        var x = points[last] - ux * border;
+        var y = points[last + 1] - uy * border;
+        _dc.fillPolygon([
+            [x + ux * (tip + border), y + uy * (tip + border)],
+            [x - uy * half, y + ux * half],
+            [x + uy * half, y - ux * half]
+        ] as Array<Point2D>);
+    }
+
+    private function isShort(points as Array<Float>, from as Number, to as Number) as Boolean {
+        var dx = points[to] - points[from];
+        var dy = points[to + 1] - points[from + 1];
+        return dx * dx + dy * dy < ARROW_HEAD * ARROW_HEAD;
+    }
+
+    function drawDestination(route as Line) as Void {
+        var last = route.size() - 2;
+        var x = screenX(route[last], route[last + 1]);
+        var y = screenY(route[last], route[last + 1]);
+        _dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        _dc.fillPolygon([[x, y - 13], [x + 13, y + 9], [x - 13, y + 9]] as Array<Point2D>);
+    }
+
+    function drawWayBack(x as Float, y as Float) as Void {
+        _dc.setColor(OFF_ROUTE_COLOUR, Graphics.COLOR_TRANSPARENT);
+        _dc.setPenWidth(4);
+        drawDashes(_centreX.toFloat(), _centreY.toFloat(), screenX(x, y), screenY(x, y));
+    }
+
+    function drawPosition() as Void {
+        fillArrow(Graphics.COLOR_BLACK, 4);
+        fillArrow(Graphics.COLOR_WHITE, 0);
+    }
+
+    function screenX(x as Numeric, y as Numeric) as Float {
+        return (_centreX + (x - _x) * _cos - (y - _y) * _sin).toFloat();
+    }
+
+    function screenY(x as Numeric, y as Numeric) as Float {
+        return (_centreY - (x - _x) * _sin - (y - _y) * _cos).toFloat();
+    }
+
+    private function fillArrow(colour as ColorType, border as Number) as Void {
+        _dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+        _dc.fillPolygon([
+            [_centreX, _centreY - 17 - border * 2],
+            [_centreX + 12 + border, _centreY + 12 + border],
+            [_centreX, _centreY + 5 + border],
+            [_centreX - 12 - border, _centreY + 12 + border]
+        ] as Array<Point2D>);
+    }
+
+    private function drawRoutePart(ax as Numeric, ay as Numeric, bx as Numeric, by as Numeric, colour as ColorType, width as Number) as Void {
+        var endX = screenX(bx, by);
+        var endY = screenY(bx, by);
+        _dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+        _dc.drawLine(screenX(ax, ay), screenY(ax, ay), endX, endY);
+        _dc.fillCircle(endX, endY, width / 2);
+    }
+
+    private function pickVisible(layer as Layer) as Layer {
+        var minX = _minX;
+        var minY = _minY;
+        var maxX = _maxX;
+        var maxY = _maxY;
+        var visible = [] as Layer;
+        var count = layer.size();
+        for (var i = 0; i < count; i++) {
+            var line = layer[i];
+            if (line[2] >= minX && line[0] <= maxX && line[3] >= minY && line[1] <= maxY) {
+                visible.add(line);
+            }
+        }
+        return visible;
+    }
+
+    private function fillLayer(layer as Layer, colour as ColorType) as Void {
+        _dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+        var visible = pickVisible(layer);
+        for (var i = 0; i < visible.size(); i++) {
+            fillShape(visible[i]);
+        }
+    }
+
+    private function fillShape(line as Line) as Void {
+        var x = _x;
+        var y = _y;
+        var cos = _cos;
+        var sin = _sin;
+        var centreX = _centreX;
+        var centreY = _centreY;
+        var size = line.size();
+        var points = new [(size - BOUNDS_LENGTH) / 2] as Array<Point2D>;
+        var next = 0;
+        for (var i = BOUNDS_LENGTH; i < size; i += 2) {
+            var dx = line[i] - x;
+            var dy = line[i + 1] - y;
+            points[next] = [centreX + dx * cos - dy * sin, centreY - dx * sin - dy * cos] as Point2D;
+            next++;
+        }
+        _dc.fillPolygon(points);
+    }
+
+    private function drawLayer(layer as Layer, colour as ColorType, width as Number, dashed as Boolean) as Void {
+        var dc = _dc;
+        var x = _x;
+        var y = _y;
+        var cos = _cos;
+        var sin = _sin;
+        var centreX = _centreX;
+        var centreY = _centreY;
+        dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(width);
+        var visible = pickVisible(layer);
+        var count = visible.size();
+        for (var i = 0; i < count; i++) {
+            var line = visible[i];
+            var size = line.size();
+            var dx = line[BOUNDS_LENGTH] - x;
+            var dy = line[BOUNDS_LENGTH + 1] - y;
+            var fromX = centreX + dx * cos - dy * sin;
+            var fromY = centreY - dx * sin - dy * cos;
+            for (var j = BOUNDS_LENGTH + 2; j < size; j += 2) {
+                dx = line[j] - x;
+                dy = line[j + 1] - y;
+                var toX = centreX + dx * cos - dy * sin;
+                var toY = centreY - dx * sin - dy * cos;
+                if (dashed) {
+                    drawDashes(fromX, fromY, toX, toY);
+                } else {
+                    dc.drawLine(fromX, fromY, toX, toY);
+                }
+                fromX = toX;
+                fromY = toY;
+            }
+        }
+    }
+
+    private function drawDashes(fromX as Float, fromY as Float, toX as Float, toY as Float) as Void {
+        var dc = _dc;
+        var width = dc.getWidth();
+        var height = dc.getHeight();
+        if ((fromX < 0 && toX < 0) || (fromX > width && toX > width) || (fromY < 0 && toY < 0) || (fromY > height && toY > height)) {
+            return;
+        }
+        var dx = toX - fromX;
+        var dy = toY - fromY;
+        var length = Math.sqrt(dx * dx + dy * dy).toFloat();
+        if (length <= DASH) {
+            _dashesLeft--;
+            dc.drawLine(fromX, fromY, toX, toY);
+            return;
+        }
+        var stepX = dx * DASH_STEP / length;
+        var stepY = dy * DASH_STEP / length;
+        var dashX = dx * DASH / length;
+        var dashY = dy * DASH / length;
+        var dashes = ((length - DASH) / DASH_STEP).toNumber() + 1;
+        if (dashes > _dashesLeft) {
+            dc.drawLine(fromX, fromY, toX, toY);
+            return;
+        }
+        _dashesLeft -= dashes;
+        for (var i = 0; i < dashes; i++) {
+            dc.drawLine(fromX, fromY, fromX + dashX, fromY + dashY);
+            fromX += stepX;
+            fromY += stepY;
+        }
+    }
+}

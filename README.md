@@ -1,2 +1,62 @@
-# garmin-map-light
-Garmin maps for low power watches
+# Map Nav
+
+An offline map with turn-by-turn directions for the Garmin Venu Sq 2. Install the watch app once, then send it any GPX file from your phone. It follows the route you give it: no rerouting, no contours.
+
+## Use it
+
+1. On the watch, open Map Nav and tap **Get route**. It shows a QR code.
+2. Scan it with your phone's camera. The page opens for your watch and remembers it, so next time you can go straight to https://approach-live.up.railway.app. Choose a GPX file, or tap **Draw a route**.
+3. Tap the watch, with your phone nearby, online and running Garmin Connect. If several routes are waiting, pick one. It replaces the route on the watch.
+4. Tap **Start**. From here the phone isn't needed.
+
+On Android, open the page in Chrome and tap **Install**. After that, sharing a GPX file from another app offers **Send to watch**, which opens the page with the file chosen. iPhones don't support this.
+
+The page lists the routes sent to your watch, up to 10, and shows which have been loaded. **Remove** deletes a route from the site; the copy on the watch stays until you load another.
+
+To draw, move the map to your start, tap **Draw**, and trace the route with one finger. Each line snaps to the roads and paths under it, or stays as drawn where there are none. Two fingers zoom. Lift and draw again to carry on from the end.
+
+Start asks whether to record a walk, run or bike ride; Garmin fixes the type when recording starts. A bike ride shows speed in place of pace. To save battery the map redraws only once you've moved or turned enough to see it, every ten seconds when the screen is dimmed, and never when it's off.
+
+On the move, swipe up or down for the data screens: time, distance, pace, average pace and heart rate, then distance and time to go, arrival, next turn and the clock. The last screen, one swipe down from the map, is the elevation profile: the whole route's heights, green where it's gentle through yellow to red at 20% or steeper, up or down, with a marker where you are and the part behind you dimmed. A turn or off-route alert brings the map back. White arrows on the route show the next eight turns. Paths are dashed close up and solid when zoomed out, to keep drawing light. Tap the screen or press the top button to zoom. Back lets you save or discard the recording.
+
+## How it fits together
+
+- `web/`: the page. It turns the GPX into a small route pack in the browser, with map data from OpenStreetMap and heights from the open [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), not from the GPX. The GPX file itself isn't uploaded.
+- `server/`: serves the page and keeps up to 10 routes for each watch code until they are removed. Anyone with a code can see, load and remove its routes.
+- `lib/`: snapping, the GPX conversion and the check on what may be stored.
+- `watch/`: the watch app.
+
+## Limits
+
+- The phone link refuses large responses (error -402), so the watch fetches a route in parts of about 4 KB.
+- Garmin allows 32 KB per saved value and 240,000 instructions per screen update. Long routes get a simpler map with less around them; very long ones have to be split.
+- The page loads the map in squares of about 2 km along the route, up to 48 of them.
+- The page uses OpenStreetMap's main API and map tiles, which suit personal use. Use another map source before giving this to many people.
+
+## Website
+
+It runs as a Railway Function (project **Approach**, environment **live**) with a volume at `/data` for the routes. `npm run build` makes the single file it runs, `dist/site.ts`; paste that into the function to update it. To run it locally: `ROUTES_FOLDER=/tmp/routes npm start`.
+
+## Build the watch app
+
+The website's address is in `watch/resources/strings/strings.xml` (`Site`). You need a computer, a USB cable, Java, and a free Garmin account.
+
+1. Install [Garmin's Connect IQ SDK Manager](https://developer.garmin.com/connect-iq/sdk/), sign in, and download the latest SDK and the Venu Sq 2 device.
+2. In Visual Studio Code, install Garmin's **Monkey C** extension and open the `watch` folder.
+3. From the command palette, run **Monkey C: Generate a Developer Key**. Keep the key: updates need the same one.
+4. Run **Monkey C: Build for Device**, and pick `venusq2` (`venusq2m` for the Music edition) and a release build.
+
+Or from a terminal in `watch`, with your key:
+
+```sh
+mkdir -p bin
+monkeyc -f monkey.jungle -d venusq2 -o bin/approach.prg -y developer_key -r
+```
+
+Connect the watch by USB and copy the `.prg` file to its `GARMIN/APPS` folder. On a Mac this needs an MTP app such as OpenMTP.
+
+## Test
+
+`npm install`, then `npm run check`. The watch's own tests run in Garmin's simulator: build with `-t` and run `monkeydo bin/test.prg venusq2 -t`.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Heights: [Terrain Tiles attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).

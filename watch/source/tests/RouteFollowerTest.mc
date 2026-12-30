@@ -1,0 +1,66 @@
+import Toybox.Lang;
+import Toybox.Test;
+
+(:test)
+function alertsOncePerTurnAndArrivesOnce(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 200, 200, 200] as Line, [200, 1, 0] as Line);
+    var events = [] as Array<RouteEvent>;
+    for (var y = 0; y <= 200; y += 5) {
+        addEvent(events, follower.update(2.0, y.toFloat()));
+    }
+    for (var x = 5; x <= 200; x += 5) {
+        addEvent(events, follower.update(x.toFloat(), 198.0));
+    }
+    Test.assertEqual(events.size(), 3);
+    Test.assertEqual(events[0], EVENT_TURN_SOON);
+    Test.assertEqual(events[1], EVENT_TURN_NOW);
+    Test.assertEqual(events[2], EVENT_ARRIVED);
+    return true;
+}
+
+(:test)
+function needsThreeStrayFixesToLeaveTheRoute(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 400] as Line, [] as Line);
+    follower.update(0.0, 100.0);
+    Test.assertEqual(follower.update(40.0, 105.0), EVENT_NONE);
+    Test.assertEqual(follower.update(40.0, 110.0), EVENT_NONE);
+    Test.assert(follower.onRoute);
+    Test.assertEqual(follower.update(40.0, 115.0), EVENT_OFF_ROUTE);
+    Test.assert(!follower.onRoute);
+    Test.assertEqual(follower.update(25.0, 120.0), EVENT_NONE);
+    Test.assertEqual(follower.update(18.0, 125.0), EVENT_BACK_ON_ROUTE);
+    return true;
+}
+
+(:test)
+function pointsToTheRouteBeforeJoiningWithoutAnAlert(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 400] as Line, [] as Line);
+    Test.assertEqual(follower.update(300.0, 100.0), EVENT_NONE);
+    Test.assert(!follower.joined);
+    Test.assertEqual(follower.match.off, 300.0);
+    Test.assertEqual(follower.update(10.0, 100.0), EVENT_NONE);
+    Test.assert(follower.joined);
+    return true;
+}
+
+(:test)
+function staysInOrderOnAnOutAndBackRoute(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 500, 5, 500, 5, 0] as Line, [] as Line);
+    for (var y = 0; y <= 500; y += 10) {
+        Test.assertEqual(follower.update(4.0, y.toFloat()), EVENT_NONE);
+    }
+    Test.assert(!follower.arrived);
+    for (var y = 500; y >= 250; y -= 2) {
+        follower.update(1.0, y.toFloat());
+    }
+    Test.assert(follower.metresLeft() < 260);
+    Test.assert(follower.metresLeft() > 240);
+    return true;
+}
+
+(:debug)
+function addEvent(events as Array<RouteEvent>, event as RouteEvent) as Void {
+    if (event != EVENT_NONE) {
+        events.add(event);
+    }
+}

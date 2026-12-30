@@ -1,0 +1,118 @@
+import type { RoutePack } from "../lib/route-pack.js";
+import { splitRoute } from "../lib/route-parts.js";
+import {
+  MAX_STORED_BYTES,
+  readCode,
+  readStoredRoute,
+  type RouteSummary,
+} from "../lib/stored-route.js";
+
+export const MAX_PER_WATCH = 10;
+const MAX_ROUTES = 1000;
+const REQUESTS_PER_MINUTE = 40;
+
+export type SavedRoute = { sent: number; loaded: boolean; pack: RoutePack };
+export type RouteFiles = {
+  list: (code: string) => Promise<string[]>;
+  read: (code: string, id: string) => Promise<SavedRoute | null>;
+  write: (code: string, id: string, route: SavedRoute) => Promise<void>;
+  remove: (code: string, id: string) => Promise<void>;
+  count: () => Promise<number>;
+};
+
+const answer = (status: number, body: unknown) =>
+  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+function lengthOf(route: number[]) {
+  let metres = 0;
+  for (let i = 2; i < route.length; i += 2)
+    metres += Math.hypot(route[i] - route[i - 2], route[i + 1] - route[i - 1]);
+  return Math.round(metres);
+}
+
+export function makeRouteApi(files: RouteFiles, now = Date.now) {
+  let minute = 0;
+  const requests = new Map<string, number>();
+
+  const isTooFast = (caller: string) => {
+    const current = Math.floor(now() / 60_000);
+    if (current !== minute) requests.clear();
+    minute = current;
+    const count = (requests.get(caller) ?? 0) + 1;
+    requests.set(caller, count);
+    return count > REQUESTS_PER_MINUTE;
+  };
+
+  async function list(code: string) {
+    const routes: RouteSummary[] = [];
+    for (const id of await files.list(code)) {
+      const saved = await files.read(code, id);
+      if (!saved) continue;
+      const { sent, loaded, pack } = saved;
+      const metres = lengthOf(pack.route);
+      routes.push({ id, name: pack.name, metres, sent, loaded });
+    }
+    routes.sort((a, b) => b.sent - a.sent);
+    return answer(200, { routes });
+  }
+
+  async function add(code: string, request: Request) {
+    const text = await request.text();
+    if (text.length > MAX_STORED_BYTES * 2)
+      return answer(413, { error: "That route is too big for the watch." });
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return answer(400, { error: "That isn't a route." });
+    }
+    const pack = readStoredRoute(body);
+    if (!pack) return answer(400, { error: "That isn't a route." });
+    if ((await files.list(code)).length >= MAX_PER_WATCH)
+      return answer(409, {
+        error: `This watch has ${MAX_PER_WATCH} routes. Remove one first.`,
+      });
+    if ((await files.count()) >= MAX_ROUTES)
+      return answer(507, { error: "The site is full." });
+    const id = crypto.randomUUID().slice(0, 8);
+    await files.write(code, id, { sent: now(), loaded: false, pack });
+    return answer(200, { id });
+  }
+
+  async function load(code: string, id: string, part: number) {
+    const saved = await files.read(code, id);
+    if (!saved) return answer(404, { error: "That route was removed." });
+    const parts = splitRoute(saved.pack);
+    if (!parts[part]) return answer(400, { error: "There's no such part." });
+    if (part === parts.length - 1 && !saved.loaded)
+      await files.write(code, id, { ...saved, loaded: true });
+    return answer(200, { parts: parts.length, ...parts[part] });
+  }
+
+  return async (
+    request: Request,
+    caller: string,
+    rawCode: string,
+    id?: string,
+  ) => {
+    if (isTooFast(caller))
+      return answer(429, { error: "Too many tries. Wait a minute." });
+    const code = readCode(rawCode);
+    if (!code)
+      return answer(400, { error: "Scan the QR code on your watch again." });
+    if (id === undefined) {
+      if (request.method === "GET") return list(code);
+      if (request.method === "POST") return add(code, request);
+    } else if (/^[0-9a-f]{8}$/.test(id)) {
+      if (request.method === "GET") {
+        const part = new URL(request.url).searchParams.get("part");
+        return load(code, id, Number(part ?? NaN));
+      }
+      if (request.method === "DELETE") {
+        await files.remove(code, id);
+        return answer(200, { removed: true });
+      }
+    }
+    return answer(405, { error: "Not allowed." });
+  };
+}

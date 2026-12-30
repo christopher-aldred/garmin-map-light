@@ -1,0 +1,227 @@
+import Toybox.Lang;
+import Toybox.Math;
+
+enum RouteEvent {
+    EVENT_NONE,
+    EVENT_TURN_SOON,
+    EVENT_TURN_NOW,
+    EVENT_OFF_ROUTE,
+    EVENT_BACK_ON_ROUTE,
+    EVENT_ARRIVED
+}
+
+class RouteMatch {
+    var off as Float = 1000000.0;
+    var along as Float = 0.0;
+    var x as Float = 0.0;
+    var y as Float = 0.0;
+
+    function initialize() {
+    }
+}
+
+class RouteFollower {
+    static const SOON_METRES = 50;
+    private const NOW_METRES = 15;
+    private const ARRIVED_METRES = 15;
+    private const OFF_METRES = 35;
+    private const BACK_ON_METRES = 20;
+    private const OFF_FIXES = 3;
+    private const LOOK_BACK = 50;
+    private const LOOK_AHEAD = 100;
+    private const TURN_FIELDS = 3;
+    private const BACKWARD_COST = 0.5;
+    private const FORWARD_COST = 0.1;
+
+    var line as RouteLine;
+    var joined as Boolean = false;
+    var onRoute as Boolean = false;
+    var arrived as Boolean = false;
+    var match as RouteMatch = new RouteMatch();
+    var turnIndex as Number = 0;
+
+    private var _turns as Line;
+    private var _furthest as Float = 0.0;
+    private var _nearest as RouteMatch = new RouteMatch();
+    private var _likeliest as RouteMatch = new RouteMatch();
+    private var _strayFixes as Number = 0;
+    private var _soonAlerted as Number = -1;
+    private var _nowAlerted as Number = -1;
+
+    function initialize(route as Line, turns as Line) {
+        line = new RouteLine(route);
+        _turns = turns;
+    }
+
+    function update(x as Float, y as Float) as RouteEvent {
+        if (onRoute) {
+            return follow(x, y);
+        }
+        return rejoin(x, y);
+    }
+
+    function hasTurn() as Boolean {
+        return turnIndex < _turns.size();
+    }
+
+    function metresToTurn() as Float {
+        return _turns[turnIndex] - match.along;
+    }
+
+    function turnsRight() as Boolean {
+        return _turns[turnIndex + 1] > 0;
+    }
+
+    function turnsOntoRoad() as Boolean {
+        return _turns[turnIndex + 2] == 1;
+    }
+
+    function metresLeft() as Float {
+        return line.length - match.along;
+    }
+
+    private function follow(x as Float, y as Float) as RouteEvent {
+        var from = line.findSegment(match.along - LOOK_BACK);
+        search(x, y, from, match.along + LOOK_AHEAD, from);
+        var near = _likeliest;
+        if (near.off > OFF_METRES) {
+            _strayFixes += 1;
+            if (_strayFixes >= OFF_FIXES) {
+                onRoute = false;
+                search(x, y, 2, line.length, 2);
+                match = _nearest;
+                return EVENT_OFF_ROUTE;
+            }
+            return EVENT_NONE;
+        }
+        _strayFixes = 0;
+        match = near;
+        if (match.along > _furthest) {
+            _furthest = match.along;
+        }
+        return checkProgress();
+    }
+
+    private function rejoin(x as Float, y as Float) as RouteEvent {
+        search(x, y, 2, line.length, line.findSegment(_furthest - LOOK_BACK));
+        var near = _likeliest.off <= BACK_ON_METRES ? _likeliest : _nearest;
+        match = near;
+        if (near.off > BACK_ON_METRES) {
+            return EVENT_NONE;
+        }
+        var wasJoined = joined;
+        joined = true;
+        onRoute = true;
+        _furthest = match.along;
+        _strayFixes = 0;
+        var event = checkProgress();
+        if (wasJoined && event == EVENT_NONE) {
+            return EVENT_BACK_ON_ROUTE;
+        }
+        return event;
+    }
+
+    private function checkProgress() as RouteEvent {
+        if (metresLeft() <= ARRIVED_METRES) {
+            if (arrived) {
+                return EVENT_NONE;
+            }
+            arrived = true;
+            return EVENT_ARRIVED;
+        }
+        turnIndex = findNextTurn();
+        if (!hasTurn()) {
+            return EVENT_NONE;
+        }
+        if (metresToTurn() <= NOW_METRES && _nowAlerted < turnIndex) {
+            _nowAlerted = turnIndex;
+            _soonAlerted = turnIndex;
+            return EVENT_TURN_NOW;
+        }
+        if (metresToTurn() <= SOON_METRES && _soonAlerted < turnIndex) {
+            _soonAlerted = turnIndex;
+            return EVENT_TURN_SOON;
+        }
+        return EVENT_NONE;
+    }
+
+    private function findNextTurn() as Number {
+        var turns = _turns;
+        var along = match.along;
+        var next = 0;
+        while (next < turns.size() && turns[next] < along) {
+            next += TURN_FIELDS;
+        }
+        return next;
+    }
+
+    private function search(x as Float, y as Float, from as Number, to as Float, inOrderFrom as Number) as Void {
+        var points = line.points;
+        var starts = line.starts;
+        var size = points.size();
+        var furthest = _furthest;
+        var nearestSquare = 1000000000000.0;
+        var nearestEnd = from;
+        var nearestShare = 0.0;
+        var likeliestCost = 1000000.0;
+        var likeliestSquare = 1000000000000.0;
+        var likeliestEnd = from;
+        var likeliestShare = 0.0;
+        var bx = points[from - 2];
+        var by = points[from - 1];
+        var start = starts[from / 2 - 1];
+        for (var i = from; i < size && start <= to; i += 2) {
+            var ax = bx;
+            var ay = by;
+            bx = points[i];
+            by = points[i + 1];
+            var end = starts[i / 2];
+            var length = end - start;
+            if (length > 0) {
+                var dx = bx - ax;
+                var dy = by - ay;
+                var offX = x - ax;
+                var offY = y - ay;
+                var share = (offX * dx + offY * dy) / (length * length);
+                if (share < 0) {
+                    share = 0.0;
+                } else if (share > 1) {
+                    share = 1.0;
+                }
+                offX -= share * dx;
+                offY -= share * dy;
+                var square = offX * offX + offY * offY;
+                if (square < nearestSquare) {
+                    nearestSquare = square;
+                    nearestEnd = i;
+                    nearestShare = share;
+                }
+                if (square < likeliestSquare && i >= inOrderFrom) {
+                    var ahead = start + share * length - furthest;
+                    var cost = Math.sqrt(square).toFloat() + (ahead < 0 ? -ahead * BACKWARD_COST : ahead * FORWARD_COST);
+                    if (cost < likeliestCost) {
+                        likeliestCost = cost;
+                        likeliestSquare = cost * cost;
+                        likeliestEnd = i;
+                        likeliestShare = share;
+                    }
+                }
+            }
+            start = end;
+        }
+        _nearest = matchAt(nearestEnd, nearestShare, x, y);
+        _likeliest = matchAt(likeliestEnd, likeliestShare, x, y);
+    }
+
+    private function matchAt(end as Number, share as Float, x as Float, y as Float) as RouteMatch {
+        var points = line.points;
+        var found = new RouteMatch();
+        found.x = points[end - 2] + share * (points[end] - points[end - 2]);
+        found.y = points[end - 1] + share * (points[end + 1] - points[end - 1]);
+        found.along = line.startOf(end) + share * line.lengthOf(end);
+        var dx = x - found.x;
+        var dy = y - found.y;
+        found.off = Math.sqrt(dx * dx + dy * dy).toFloat();
+        return found;
+    }
+}

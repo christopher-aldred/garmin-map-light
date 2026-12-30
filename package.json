@@ -1,0 +1,23 @@
+{
+  "name": "garmin-map-light",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "bun dist/site.ts",
+    "test": "vitest run",
+    "check": "tsc && prettier --check . && npm test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "bun": "^1.5.0",
+    "esbuild": "^0.28.2",
+    "leaflet": "^1.9.4",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

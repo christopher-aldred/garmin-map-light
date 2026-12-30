@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="5d0f3c6e9a1b4e7f8c2d6a4b1e903f57" entry="ApproachApp" name="@Strings.AppName" launcherIcon="@Drawables.LauncherIcon" type="watch-app" minApiLevel="5.0.0" version="0.4.2">
+        <iq:products>
+            <iq:product id="venusq2"/>
+            <iq:product id="venusq2m"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="Communications"/>
+            <iq:uses-permission id="Fit"/>
+            <iq:uses-permission id="Positioning"/>
+            <iq:uses-permission id="Sensor"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>
