@@ -49,6 +49,21 @@ function isNotSteadyAtTwoKilometresAnHourOrSlower(logger as Logger) as Boolean {
 }
 
 (:test)
+function needsThreeKilometresAnHourToOvertakeTheCompass(logger as Logger) as Boolean {
+    var course = new Course();
+    course.shareWithCompass(true);
+    for (var i = 0; i < 5; i++) {
+        course.update(1.0, 0.82);
+    }
+    Test.assert(!course.isMoving());
+    for (var i = 0; i < 3; i++) {
+        course.update(1.0, 0.85);
+    }
+    Test.assert(course.isSteady());
+    return true;
+}
+
+(:test)
 function isNotSteadyRightAfterASharpTurn(logger as Logger) as Boolean {
     var course = new Course();
     walkStraight(course, 0.0);

@@ -169,6 +169,7 @@ class MapView extends WatchUi.View {
         _shown = true;
         _centred = Settings.centresPosition();
         _usesCompass = Settings.usesCompass();
+        _course.shareWithCompass(_canvas != null && _usesCompass);
         startTimer();
     }
 
