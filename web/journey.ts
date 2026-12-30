@@ -1,8 +1,11 @@
 import {
+  FURTHEST_KM,
+  nearUrl,
   readPlaces,
   readRoute,
   routeUrl,
-  searchUrl,
+  wideUrl,
+  type Found,
   type Place,
   type RouteAnswer,
 } from "../lib/journey.js";
@@ -19,14 +22,34 @@ export function findMe(): Promise<LatLon> {
   );
 }
 
+const SEARCH_GAP_MILLIS = 1000;
+
+const pause = () =>
+  new Promise((resolve) => setTimeout(resolve, SEARCH_GAP_MILLIS));
+
+async function search(url: string): Promise<Found[] | null> {
+  const response = await fetch(url).catch(() => null);
+  return response?.ok ? response.json() : null;
+}
+
+async function searchTwice(url: string) {
+  const found = await search(url);
+  if (found) return found;
+  await pause();
+  return search(url);
+}
+
 export async function searchPlaces(
   text: string,
   here: LatLon,
 ): Promise<Place[]> {
-  const response = await fetch(searchUrl(text, here)).catch(() => null);
-  if (!response?.ok) throw new Error("The search isn't answering. Try again.");
-  const places = readPlaces(await response.json(), here);
-  if (!places.length) throw new Error(`Nothing found for "${text}".`);
+  const near = await searchTwice(nearUrl(text, here));
+  await pause();
+  const wide = await searchTwice(wideUrl(text, here));
+  if (!near && !wide) throw new Error("The search isn't answering. Try again.");
+  const places = readPlaces(near ?? [], wide ?? [], here);
+  if (!places.length)
+    throw new Error(`Nothing found for "${text}" within ${FURTHEST_KM} km.`);
   return places;
 }
 

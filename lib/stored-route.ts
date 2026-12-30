@@ -68,7 +68,7 @@ export function readStoredRoute(value: unknown): RoutePack | null {
   };
 }
 
-export const SPORTS = ["walk", "run", "bike"] as const;
+export const SPORTS = ["walk", "run", "bike", "mountaineer"] as const;
 export type Sport = (typeof SPORTS)[number];
 
 export function readSport(value: unknown): Sport | null {
@@ -96,3 +96,9 @@ export function readRouteIds(value: unknown): string[] | null {
   const isIds = Array.isArray(ids) && ids.every((id) => typeof id === "string");
   return isIds ? ids : null;
 }
+
+export const canMountaineer = (watch: unknown) =>
+  typeof watch === "object" &&
+  watch !== null &&
+  "mountaineer" in watch &&
+  watch.mountaineer === true;

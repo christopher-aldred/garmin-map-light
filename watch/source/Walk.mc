@@ -19,13 +19,18 @@ class Walk {
         _pack = pack;
         _follower = new RouteFollower(pack.route, pack.turns);
         view = new MapView(pack, _follower, sport == Activity.SPORT_CYCLING);
-        _session = ActivityRecording.createSession({
-            :name => pack.name.substring(0, 15) as String,
-            :sport => sport
-        });
+        _session = createSession(pack.name.substring(0, 15) as String, sport);
         Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE] as Array<SensorType>);
         _session.start();
         Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
+    }
+
+    private function createSession(name as String, sport as Activity.Sport) as Session {
+        try {
+            return ActivityRecording.createSession({:name => name, :sport => sport});
+        } catch (refusal instanceof Lang.Exception) {
+            return ActivityRecording.createSession({:name => name, :sport => Activity.SPORT_HIKING});
+        }
     }
 
     function save() as Void {

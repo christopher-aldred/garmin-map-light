@@ -1,12 +1,60 @@
 import { expect, it } from "vitest";
-import { readPlaces, readRoute, routeUrl, searchUrl } from "../lib/journey.js";
+import {
+  nearUrl,
+  readPlaces,
+  readRoute,
+  routeUrl,
+  wideUrl,
+} from "../lib/journey.js";
 
 const here = { lat: 53.38, lon: -1.47 };
 
-it("searches near you first", () => {
-  const url = new URL(searchUrl("St Mary's & All", here));
-  expect(url.searchParams.get("q")).toBe("St Mary's & All");
-  expect(url.searchParams.get("viewbox")).toBe("-1.97,53.88,-0.97,52.88");
+const found = (name: string, kmNorth: number) => ({
+  name,
+  display_name: `${name}, UK`,
+  lat: String(here.lat + kmNorth / 111.195),
+  lon: String(here.lon),
+});
+const listed = (
+  near: ReturnType<typeof found>[],
+  wide: ReturnType<typeof found>[],
+) => readPlaces(near, wide, here).map(({ name }) => name);
+
+it("searches close to you, then further out", () => {
+  const near = new URL(nearUrl("St Mary's & All", here)).searchParams;
+  expect(near.get("q")).toBe("St Mary's & All");
+  expect(near.get("viewbox")).toBe("-1.72,53.53,-1.22,53.23");
+  expect(near.get("bounded")).toBe("1");
+  const wide = new URL(wideUrl("Pub", here)).searchParams;
+  expect(wide.get("viewbox")).toBe("-2.31,53.88,-0.63,52.88");
+  expect(wide.get("bounded")).toBe("0");
+});
+
+it("lists the nearest places first, wherever they were found", () => {
+  const near = [found("Far side", 9), found("Next door", 1)];
+  const wide = [found("Town", 40), found("Village", 20)];
+  expect(listed(near, wide)).toEqual([
+    "Next door",
+    "Far side",
+    "Village",
+    "Town",
+  ]);
+});
+
+it("keeps room for two places further out", () => {
+  const near = [8, 7, 6, 5, 4, 3, 2, 1].map((km) => found(`Cafe ${km}`, km));
+  const wide = [found("Best", 60), found("Second", 50), found("Third", 30)];
+  expect(listed(near, wide)).toEqual([
+    ...[1, 2, 3, 4, 5, 6].map((km) => `Cafe ${km}`),
+    "Second",
+    "Best",
+  ]);
+});
+
+it("leaves out repeats and places too far for a map", () => {
+  const near = [found("Station", 1), found("Station", 1.1), found("Pub", 1)];
+  const wide = [found("Station", 1), found("Station", 5), found("Pub", 1400)];
+  expect(listed(near, wide)).toEqual(["Station", "Pub", "Station"]);
 });
 
 it("names places, and addresses without a name", () => {
@@ -20,6 +68,7 @@ it("names places, and addresses without a name", () => {
       },
       { ...at, name: "", display_name: "12, High Street, Sheffield, UK" },
     ],
+    [],
     here,
   );
   expect(places.map(({ name }) => name)).toEqual([
@@ -33,6 +82,7 @@ it("names places, and addresses without a name", () => {
 it("asks for a cycling route only for a bike ride", () => {
   const to = { lat: 53.4, lon: -1.5 };
   expect(routeUrl(here, to, "bike")).toContain("/routed-bike/");
+  expect(routeUrl(here, to, "mountaineer")).toContain("/routed-foot/");
   expect(routeUrl(here, to, "run")).toContain(
     "/routed-foot/route/v1/foot/-1.470000,53.380000;-1.500000,53.400000?",
   );

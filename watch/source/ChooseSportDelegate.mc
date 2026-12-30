@@ -10,6 +10,10 @@ class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
     static function makeMenu(route as SavedRoute) as Menu2 {
         var sports = [Activity.SPORT_WALKING, Activity.SPORT_RUNNING, Activity.SPORT_CYCLING] as Array<Activity.Sport>;
         var names = [Rez.Strings.Walk, Rez.Strings.Run, Rez.Strings.Bike] as Array<ResourceId>;
+        if (Layout.MOUNTAINEERS) {
+            sports.add(Activity.SPORT_MOUNTAINEERING);
+            names.add(Rez.Strings.Mountaineering);
+        }
         var menu = new WatchUi.Menu2({:title => Rez.Strings.RecordAs});
         var last = Application.Storage.getValue(WalkStarter.SPORT_KEY);
         for (var i = 0; i < sports.size(); i++) {

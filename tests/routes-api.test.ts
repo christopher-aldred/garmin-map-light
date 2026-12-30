@@ -257,3 +257,15 @@ it("keeps only the last searched route, and all the others", async () => {
   expect(found.remove).toEqual([old]);
   expect(found.routes.map(({ id }: { id: string }) => id)).toEqual([latest]);
 });
+
+it("offers mountaineering once a watch that has it has looked", async () => {
+  const id = await send("Ridge");
+  const listed = async () => (await call("GET", "ABCDEFGH")).json();
+  await matchWatch(id);
+  expect((await listed()).mountaineer).toBe(false);
+  const body = JSON.stringify({ on: [id], mountaineer: true });
+  await call("POST", "ABCDEFGH", "watch", body);
+  expect((await listed()).mountaineer).toBe(true);
+  await askToStart(id, "mountaineer");
+  expect((await matchWatch(id)).start.sport).toBe("mountaineer");
+});

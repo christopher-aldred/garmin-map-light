@@ -23,6 +23,7 @@ import {
 } from "../lib/stored-route.js";
 
 const CODE_KEY = "watch-code";
+const MOUNTAINEER_KEY = "mountaineer-watch";
 const REFRESH_MILLIS = 10_000;
 const find = <T extends Element = HTMLElement>(selector: string) => {
   const element = document.querySelector<T>(selector);
@@ -160,12 +161,16 @@ function routeItem(route: RouteSummary) {
   return item;
 }
 
+type Listed = { routes: RouteSummary[]; mountaineer: boolean };
+
 async function showRoutes() {
   const asked = code;
   if (!asked) return;
   const response = await fetch(`/api/routes/${asked}`).catch(() => null);
   if (!response?.ok) return;
-  const { routes }: { routes: RouteSummary[] } = await response.json();
+  const { routes, mountaineer }: Listed = await response.json();
+  if (mountaineer) localStorage.setItem(MOUNTAINEER_KEY, asked);
+  find("#mountaineer").hidden = localStorage.getItem(MOUNTAINEER_KEY) !== asked;
   const found = JSON.stringify(routes);
   if (asked !== code || found === shown) return;
   shown = found;

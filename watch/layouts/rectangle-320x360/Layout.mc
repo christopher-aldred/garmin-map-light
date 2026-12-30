@@ -7,6 +7,7 @@ module Layout {
     const SPINS_MAP = false;
     const SHOWS_RELIEF = false;
     const BEEPS = false;
+    const MOUNTAINEERS = false;
     const CANVAS_SIZES = [] as Array<Number>;
     const PLACE_ICONS = [] as Array<ResourceId>;
     const CANVAS_SPARE = 0;

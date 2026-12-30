@@ -2,6 +2,7 @@ import type { RoutePack } from "../lib/route-pack.js";
 import { splitRoute } from "../lib/route-parts.js";
 import { routeShape } from "../lib/route-shape.js";
 import {
+  canMountaineer,
   MAX_STORED_BYTES,
   readCode,
   readRouteIds,
@@ -51,6 +52,7 @@ function lengthOf(route: number[]) {
 export function makeRouteApi(files: RouteFiles, now = Date.now) {
   let minute = 0;
   const requests = new Map<string, number>();
+  const mountaineers = new Set<string>();
 
   const isTooFast = (caller: string) => {
     const current = Math.floor(now() / 60_000);
@@ -104,7 +106,7 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
 
   async function askToStart(code: string, id: string, request: Request) {
     const sport = readSport(await readJson(request));
-    if (!sport) return answer(400, { error: "Choose walk, run or bike." });
+    if (!sport) return answer(400, { error: "Choose how to record it." });
     const chosen = await files.read(code, id);
     if (!chosen || chosen.removing)
       return answer(404, { error: "That route was removed." });
@@ -126,8 +128,10 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
   }
 
   async function matchWatch(code: string, request: Request) {
-    const onWatch = readRouteIds(await readJson(request));
+    const watch = await readJson(request);
+    const onWatch = readRouteIds(watch);
     if (!onWatch) return answer(400, { error: "That isn't a list of routes." });
+    if (canMountaineer(watch)) mountaineers.add(code);
     const routes: Omit<RouteSummary, "shape">[] = [];
     const remove: string[] = [];
     let start: Awaited<ReturnType<typeof startFor>> = null;
@@ -205,7 +209,10 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
       return answer(400, { error: "Scan the QR code on your watch again." });
     if (id === undefined) {
       if (request.method === "GET")
-        return answer(200, { routes: await list(code) });
+        return answer(200, {
+          routes: await list(code),
+          mountaineer: mountaineers.has(code),
+        });
       if (request.method === "POST") return add(code, request);
     } else if (/^[0-9a-f]{8}$/.test(id)) {
       if (request.method === "GET") {

@@ -279,7 +279,7 @@ class RouteStore {
             :headers => {"Content-Type" => Communications.REQUEST_CONTENT_TYPE_JSON},
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         };
-        Communications.makeWebRequest(address() + "/watch", {"on" => saved.ids()}, options, method(:onRoutes));
+        Communications.makeWebRequest(address() + "/watch", {"on" => saved.ids(), "mountaineer" => Layout.MOUNTAINEERS}, options, method(:onRoutes));
     }
 
     private function removeAll(ids as Array<String>) as Void {

@@ -22,6 +22,9 @@ module WalkStarter {
         if (name.equals("run")) {
             return Activity.SPORT_RUNNING;
         }
+        if (name.equals("mountaineer")) {
+            return Layout.MOUNTAINEERS ? Activity.SPORT_MOUNTAINEERING : Activity.SPORT_WALKING;
+        }
         return name.equals("bike") ? Activity.SPORT_CYCLING : Activity.SPORT_WALKING;
     }
 }

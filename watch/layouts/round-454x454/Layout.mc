@@ -8,6 +8,7 @@ module Layout {
     const SPINS_MAP = true;
     const SHOWS_RELIEF = true;
     const BEEPS = true;
+    const MOUNTAINEERS = true;
     const CANVAS_SIZES = [708, 600] as Array<Number>;
     const PLACE_ICONS = [
         Rez.Drawables.Peak,
