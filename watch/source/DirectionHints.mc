@@ -4,7 +4,7 @@ class DirectionHints {
     private const STEP_PIXELS = 42 * Layout.SCALE;
     private const CLEAR_PIXELS = 26 * Layout.SCALE;
     private const HALF_PIXELS = 8 * Layout.SCALE;
-    private const MOST_HINTS = 16;
+    private const METRES_AHEAD = 500;
     private const STRAIGHT_SHARE = 0.98;
 
     private var _line as RouteLine;
@@ -28,7 +28,7 @@ class DirectionHints {
         var busy = [] as Array<Float>;
         busy.addAll(taken);
         var first = (along / step).toNumber() + 1;
-        for (var i = first; i < first + MOST_HINTS && i * step < _line.length; i++) {
+        for (var i = first; i * step <= along + METRES_AHEAD && i * step < _line.length; i++) {
             var place = i * step;
             var point = _line.pointAt(place);
             if (isClear(point, busy, clear) && isStraight(place, HALF_PIXELS * metresPerPixel)) {
