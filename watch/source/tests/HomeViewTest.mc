@@ -46,3 +46,28 @@ function tapsPickTheRouteUnderTheFinger(logger as Logger) as Boolean {
     Test.assert(home.selected() == null);
     return true;
 }
+
+(:test)
+function keepsThePickedRouteWhenOneArrives(logger as Logger) as Boolean {
+    if (!Layout.HAS_ARROW_BUTTONS) {
+        return true;
+    }
+    Application.Storage.clearValues();
+    var store = new RouteStore();
+    var home = new HomeView(store);
+    store.saved.add("id1", makePack("First"));
+    home.onRouteLoaded();
+    Test.assert(isSelected(home, "First"));
+    store.saved.add("id2", makePack("Second"));
+    home.onRouteLoaded();
+    Test.assert(isSelected(home, "First"));
+    return true;
+}
+
+(:test)
+function gearTakesOnlyTapsNearIt(logger as Logger) as Boolean {
+    var gear = Layout.GEAR;
+    Test.assert(gear.size() == 0 || Gear.isAt(gear[0], gear[1]));
+    Test.assert(!Gear.isAt(100, Layout.HOME_ACTION) && !Gear.isAt(284, Layout.HOME_TOP + 20));
+    return true;
+}

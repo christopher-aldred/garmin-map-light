@@ -5,7 +5,6 @@ class ElevationProfile {
     private const LEAST_RANGE = 400;
     private const STEEPEST = 0.2;
     private const REDRAW_METRES = 10;
-    private const LABEL_COLOUR = 0xAAAAAA;
 
     private var _heights as Line;
     private var _follower as RouteFollower;
@@ -67,10 +66,10 @@ class ElevationProfile {
             }
         }
         drawPlace(dc, done);
-        dc.setColor(LABEL_COLOUR, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.faintText, Graphics.COLOR_TRANSPARENT);
         dc.drawText(middle, Layout.PROFILE_TITLE, Graphics.FONT_XTINY, "Elevation", centred);
         dc.drawText(middle, Layout.PROFILE_RANGE, Graphics.FONT_XTINY, formatHeight(_lowest) + " to " + formatHeight(_highest) + " m", centred);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.text, Graphics.COLOR_TRANSPARENT);
         dc.drawText(middle, Layout.PROFILE_PLACE, Layout.PROFILE_FONT, Distance.format(along) + " of " + Distance.format(length), centred);
     }
 
@@ -90,9 +89,13 @@ class ElevationProfile {
     }
 
     private function dim(colour as Number) as Number {
-        var red = colour / 65536;
-        var green = colour / 256 % 256;
-        return red * 2 / 5 * 65536 + green * 2 / 5 * 256;
+        var dimmed = 0;
+        for (var unit = 65536; unit > 0; unit /= 256) {
+            var ink = colour / unit % 256;
+            var paper = Theme.background / unit % 256;
+            dimmed += (ink * 2 + paper * 3) / 5 * unit;
+        }
+        return dimmed;
     }
 
     private function drawBar(dc as Dc, bar as Number, from as Float, to as Float, colour as Number) as Void {
@@ -118,11 +121,11 @@ class ElevationProfile {
         var x = xAt(dc, done);
         var y = yAt(bar, done);
         dc.setPenWidth(3 * Layout.SCALE);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.text, Graphics.COLOR_TRANSPARENT);
         dc.drawLine(x, y, x, Layout.PROFILE_BOTTOM);
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.background, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(x, y, 11 * Layout.SCALE);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.text, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(x, y, 8 * Layout.SCALE);
     }
 

@@ -12,18 +12,7 @@ class MapPainter {
     private const TICK = 7 * Layout.SCALE;
     private const TICK_STEP = 8 * Layout.SCALE;
     private const MAX_TICKS = 300;
-    private const CONTOUR_COLOUR = 0x5F4A33;
-    private const MAIN_CONTOUR_COLOUR = 0x8F6C3C;
-    private const CLIFF_COLOUR = 0xE0E0E0;
-    private const ROUTE_COLOUR = 0xFFD400;
-    private const WALKED_COLOUR = 0x777777;
-    private const ROAD_COLOUR = 0xC9C9C9;
-    private const PATH_COLOUR = 0xA89A80;
-    private const STREAM_COLOUR = 0x2468A8;
-    private const WATER_COLOUR = 0x17497C;
-    private const WOOD_COLOUR = 0x12351D;
     private const DESTINATION_COLOUR = 0xE01B24;
-    private const OFF_ROUTE_COLOUR = 0xFF6A3D;
 
     private var _dc as Dc;
     private var _centreX as Number;
@@ -62,14 +51,14 @@ class MapPainter {
     }
 
     function drawMap(pack as RoutePack, bold as Boolean, dashed as Boolean) as Void {
-        fillLayer(pack.woods, WOOD_COLOUR);
+        fillLayer(pack.woods, Theme.wood);
         if (Layout.SHOWS_RELIEF) {
             drawContours(pack, bold);
         }
-        drawLayer(pack.streams, STREAM_COLOUR, bold ? 3 : 2, false);
-        fillLayer(pack.water, WATER_COLOUR);
-        drawLayer(pack.roads, ROAD_COLOUR, bold ? 7 : 4, false);
-        drawLayer(pack.paths, PATH_COLOUR, bold ? 3 : 2, dashed);
+        drawLayer(pack.streams, Theme.stream, bold ? 3 : 2, false);
+        fillLayer(pack.water, Theme.water);
+        drawLayer(pack.roads, Theme.road, bold ? 7 : 4, false);
+        drawLayer(pack.paths, Theme.path, bold ? 3 : 2, dashed);
         if (Layout.SHOWS_RELIEF) {
             drawCliffs(pack.cliffs, bold);
         }
@@ -77,13 +66,13 @@ class MapPainter {
 
     private function drawContours(pack as RoutePack, bold as Boolean) as Void {
         if (bold) {
-            drawLayer(pack.contours, CONTOUR_COLOUR, 2, false);
+            drawLayer(pack.contours, Theme.contour, 2, false);
         }
-        drawLayer(pack.mainContours, MAIN_CONTOUR_COLOUR, bold ? 3 : 2, false);
+        drawLayer(pack.mainContours, Theme.mainContour, bold ? 3 : 2, false);
     }
 
     private function drawCliffs(cliffs as Layer, ticked as Boolean) as Void {
-        drawLayer(cliffs, CLIFF_COLOUR, 2, false);
+        drawLayer(cliffs, Theme.cliff, 2, false);
         var visible = ticked ? pickVisible(cliffs) : [] as Layer;
         for (var i = 0; i < visible.size(); i++) {
             var line = visible[i];
@@ -121,7 +110,7 @@ class MapPainter {
         _dc.setPenWidth(width);
         var route = line.points;
         var here = line.findSegment(walked);
-        drawStretch(route, 2, here, WALKED_COLOUR, width);
+        drawStretch(route, 2, here, Theme.walked, width);
         var ax = route[here - 2];
         var ay = route[here - 1];
         var bx = route[here];
@@ -130,9 +119,9 @@ class MapPainter {
         var share = length > 0 ? (walked - line.startOf(here)) / length : 1.0;
         var midX = ax + share * (bx - ax);
         var midY = ay + share * (by - ay);
-        drawRoutePart(ax, ay, midX, midY, WALKED_COLOUR, width);
-        drawRoutePart(midX, midY, bx, by, ROUTE_COLOUR, width);
-        drawStretch(route, here + 2, route.size(), ROUTE_COLOUR, width);
+        drawRoutePart(ax, ay, midX, midY, Theme.walked, width);
+        drawRoutePart(midX, midY, bx, by, Theme.route, width);
+        drawStretch(route, here + 2, route.size(), Theme.route, width);
     }
 
     private function drawStretch(route as Line, from as Number, to as Number, colour as ColorType, width as Number) as Void {
@@ -175,8 +164,8 @@ class MapPainter {
             points.add(screenX(line[i], line[i + 1]));
             points.add(screenY(line[i], line[i + 1]));
         }
-        strokeArrow(points, Graphics.COLOR_BLACK, scaled(11), scaled(4));
-        strokeArrow(points, Graphics.COLOR_WHITE, scaled(5), 0);
+        strokeArrow(points, Theme.background, scaled(11), scaled(4));
+        strokeArrow(points, Theme.text, scaled(5), 0);
     }
 
     private function strokeArrow(points as Array<Float>, colour as ColorType, width as Number, border as Number) as Void {
@@ -231,14 +220,14 @@ class MapPainter {
     }
 
     function drawWayBack(x as Float, y as Float) as Void {
-        _dc.setColor(OFF_ROUTE_COLOUR, Graphics.COLOR_TRANSPARENT);
+        _dc.setColor(Theme.wayBack, Graphics.COLOR_TRANSPARENT);
         _dc.setPenWidth(scaled(4));
         drawDashes(_centreX.toFloat(), _centreY.toFloat(), screenX(x, y), screenY(x, y));
     }
 
     function drawPosition() as Void {
-        fillArrow(Graphics.COLOR_BLACK, scaled(4));
-        fillArrow(Graphics.COLOR_WHITE, 0);
+        fillArrow(Theme.background, scaled(4));
+        fillArrow(Theme.text, 0);
     }
 
     function screenX(x as Numeric, y as Numeric) as Float {

@@ -5,6 +5,8 @@ typedef SavedRoute as Dictionary<String, String or Number>;
 
 class SavedRoutes {
     private const LIST_KEY = "routes";
+    private const DECLINED_KEY = "declined";
+    private const MOST_DECLINED = 20;
     private const ROUTE_KEY = "route";
     private const RELIEF_KEY = "relief";
     private const RELIEF_LAYERS = ["contours", "mainContours", "cliffs", "places"] as Array<String>;
@@ -64,7 +66,35 @@ class SavedRoutes {
         if (hasOldCopyOf(route)) {
             remove(OLD_ID);
         }
+        if (isDeclined(id)) {
+            saveDeclined(declinedExcept(id));
+        }
         return true;
+    }
+
+    function decline(id as String) as Void {
+        var ids = declinedExcept(id);
+        ids.add(id);
+        saveDeclined(ids.size() > MOST_DECLINED ? ids.slice(1, null) as Array<String> : ids);
+    }
+
+    function isDeclined(id as String) as Boolean {
+        return declined().indexOf(id) >= 0;
+    }
+
+    private function declined() as Array<String> {
+        var ids = Application.Storage.getValue(DECLINED_KEY) as Array<String>?;
+        return ids != null ? ids : [] as Array<String>;
+    }
+
+    private function declinedExcept(id as String) as Array<String> {
+        var ids = declined();
+        ids.remove(id);
+        return ids;
+    }
+
+    private function saveDeclined(ids as Array<String>) as Void {
+        Application.Storage.setValue(DECLINED_KEY, ids as Array<Application.Storage.ValueType>);
     }
 
     function remove(id as String) as Void {

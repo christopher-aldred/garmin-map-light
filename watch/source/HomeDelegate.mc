@@ -17,9 +17,17 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(event as ClickEvent) as Boolean {
-        if (_view.selectAt(event.getCoordinates()[1])) {
+        var at = event.getCoordinates();
+        if (Gear.isAt(at[0], at[1])) {
+            SettingsDelegate.show();
+        } else if (_view.selectAt(at[1])) {
             openSelected();
         }
+        return true;
+    }
+
+    function onMenu() as Boolean {
+        SettingsDelegate.show();
         return true;
     }
 

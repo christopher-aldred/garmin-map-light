@@ -6,7 +6,6 @@ import Toybox.System;
 
 class DataScreens {
     static const COUNT = 3;
-    private const LABEL_COLOUR = 0xAAAAAA;
     private const VALUE_HEIGHT = 44;
     private const FIELD_GAP = 24;
     private const SLOWEST = 0.3;
@@ -77,7 +76,7 @@ class DataScreens {
         var middle = dc.getWidth() / 2;
         var top = Layout.GRID_TOP;
         var row = Layout.GRID_ROW;
-        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.line, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
         dc.drawLine(20, top, dc.getWidth() - 20, top);
         dc.drawLine(20, top + row, dc.getWidth() - 20, top + row);
@@ -100,9 +99,9 @@ class DataScreens {
 
     private function drawValue(dc as Dc, x as Number, labelY as Number, valueY as Number, label as String, value as String, fonts as Array<FontDefinition>, room as Number) as Void {
         var centred = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
-        dc.setColor(LABEL_COLOUR, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.faintText, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, labelY, Graphics.FONT_XTINY, label, centred);
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.text, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, valueY, pickFont(dc, value, fonts, room), value, centred);
     }
 

@@ -31,6 +31,7 @@ class MapView extends WatchUi.View {
     private var _canvas as MapCanvas?;
     private var _pixels as Float;
     private var _shown as Boolean = false;
+    private var _centred as Boolean = false;
     private var _course as Float = 0.0;
     private var _spinning as Boolean = false;
     private var _resting as Boolean = false;
@@ -70,8 +71,8 @@ class MapView extends WatchUi.View {
     }
 
     private function mapCentre() as Number {
-        if (!_follower.onRoute) {
-            return Layout.MAP_CENTRE_OFF_ROUTE;
+        if (_centred || !_follower.onRoute) {
+            return Layout.MAP_CENTRE_MIDDLE;
         }
         var canvas = _canvas;
         var isSmall = canvas != null && canvas.size < Layout.CANVAS_SIZES[0];
@@ -136,6 +137,7 @@ class MapView extends WatchUi.View {
 
     function onShow() as Void {
         _shown = true;
+        _centred = Settings.centresPosition();
         startTimer();
     }
 
@@ -234,8 +236,21 @@ class MapView extends WatchUi.View {
     function zoomOrShowMap() as Void {
         if (_page > 0) {
             showMap();
-            return;
+        } else {
+            zoom();
         }
+    }
+
+    function zoomOrTurnPage() as Void {
+        if (_page == 0) {
+            zoom();
+        }
+        if (_page > 0 || _zoom == 0) {
+            turnPage(1);
+        }
+    }
+
+    private function zoom() as Void {
         _zoom = (_zoom + 1) % ZOOM_WIDTHS.size();
         WatchUi.requestUpdate();
     }
@@ -248,7 +263,7 @@ class MapView extends WatchUi.View {
         _drawnFix = _goodFix;
         _drawnMode = System.getDisplayMode();
         _drawnAt = System.getTimer();
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.setColor(Theme.text, Theme.background);
         if (_canvas == null || _page > 0 || !_located) {
             dc.clear();
         }
@@ -316,17 +331,20 @@ class MapView extends WatchUi.View {
 
     private function drawBanner(dc as Dc) as Void {
         if (!_follower.onRoute) {
-            var background = _follower.joined ? OFF_ROUTE_COLOUR : Graphics.COLOR_BLACK;
-            clearBanner(dc, background, Graphics.COLOR_WHITE);
+            if (_follower.joined) {
+                clearBanner(dc, OFF_ROUTE_COLOUR, Graphics.COLOR_WHITE);
+            } else {
+                clearBanner(dc, Theme.background, Theme.text);
+            }
             drawWayBackArrow(dc);
             drawBannerText(dc, Distance.format(_follower.match.off), _follower.joined ? "Off route" : "To route", Layout.BANNER_TEXT_LEFT);
         } else if (_follower.arrived) {
-            clearBanner(dc, Graphics.COLOR_BLACK, Graphics.COLOR_WHITE);
+            clearBanner(dc, Theme.background, Theme.text);
             drawBannerText(dc, "Arrived", _pack.name, Layout.BANNER_ARRIVED_LEFT);
         } else if (_follower.hasTurn()) {
             drawTurnBanner(dc);
         } else {
-            clearBanner(dc, Graphics.COLOR_BLACK, Graphics.COLOR_WHITE);
+            clearBanner(dc, Theme.background, Theme.text);
             drawArrow(dc, 0.0);
             drawBannerText(dc, Distance.format(_follower.metresLeft()), "To the end", Layout.BANNER_TEXT_LEFT);
         }
@@ -339,7 +357,7 @@ class MapView extends WatchUi.View {
             clearBanner(dc, TURN_COLOUR, Graphics.COLOR_BLACK);
             drawBannerText(dc, side, "in " + distance, Layout.BANNER_TEXT_LEFT);
         } else {
-            clearBanner(dc, Graphics.COLOR_BLACK, Graphics.COLOR_WHITE);
+            clearBanner(dc, Theme.background, Theme.text);
             drawBannerText(dc, distance, side + (_follower.turnsOntoRoad() ? " on road" : " on path"), Layout.BANNER_TEXT_LEFT);
         }
         drawTurnIcon(dc, _follower.turnsRight() ? 1 : -1);

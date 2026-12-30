@@ -35,6 +35,7 @@ class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.switchToView(RemoveRouteDelegate.makeMenu(_route), new RemoveRouteDelegate(_store, _route), WatchUi.SLIDE_LEFT);
             return;
         }
+        _store.cancel();
         var pack = _store.saved.open(_route);
         if (pack == null) {
             WatchUi.popView(WatchUi.SLIDE_RIGHT);

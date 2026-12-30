@@ -10,6 +10,15 @@
     <string id="RemoveQuestion">Remove?</string>
     <string id="Keep">Keep</string>
     <string id="Remove">Remove</string>
+    <string id="Settings">Settings</string>
+    <string id="Touch">Touch screen</string>
+    <string id="On">On</string>
+    <string id="Off">Off</string>
+    <string id="TouchOff">Off during walks</string>
+    <string id="Centre">Centre me</string>
+    <string id="CentreOn">Middle of the map</string>
+    <string id="CentreOff">Low, to see ahead</string>
+    <string id="Light">Light mode</string>
     <string id="EndWalk">Finish?</string>
     <string id="KeepGoing">Keep going</string>
     <string id="SaveAndExit">Save and exit</string>

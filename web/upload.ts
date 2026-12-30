@@ -121,7 +121,7 @@ async function send(name: string, points: LatLon[]) {
     ? ` and ${metresClimbed(heights)} m of climbing.`
     : ". The heights didn't load, so it has no elevation profile.";
   say(
-    `${pack.name} is ready, with ${turns} ${turns === 1 ? "turn" : "turns"}${climb} It loads by itself while your watch shows the QR code.`,
+    `${pack.name} is ready, with ${turns} ${turns === 1 ? "turn" : "turns"}${climb} Open Map Nav on your watch and it loads by itself.`,
   );
 }
 

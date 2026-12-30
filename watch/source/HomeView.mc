@@ -1,15 +1,17 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class HomeView extends WatchUi.View {
+    private const IDLE_MILLIS = 300000;
     private const ROWS = 3;
     private const DIVIDER = Layout.HOME_TOP + ROWS * Layout.HOME_ROW;
-    private const ACTION_COLOUR = 0xFFD400;
-    private const SELECTED_COLOUR = 0x333333;
 
     private var _store as RouteStore;
     private var _selected as Number = 0;
+    private var _idle as Timer.Timer = new Timer.Timer();
 
     function initialize(store as RouteStore) {
         View.initialize();
@@ -17,7 +19,33 @@ class HomeView extends WatchUi.View {
     }
 
     function onShow() as Void {
-        _store.report();
+        restartIdle();
+        _store.startPolling(self);
+    }
+
+    function onHide() as Void {
+        _idle.stop();
+        _store.stopPolling(self);
+    }
+
+    function onIdle() as Void {
+        if (_store.isDownloading) {
+            restartIdle();
+        } else {
+            System.exit();
+        }
+    }
+
+    private function restartIdle() as Void {
+        _idle.stop();
+        _idle.start(method(:onIdle), IDLE_MILLIS, false);
+    }
+
+    function onRouteLoaded() as Void {
+        restartIdle();
+        if (Layout.HAS_ARROW_BUTTONS && _store.saved.list.size() > 1) {
+            move(1);
+        }
     }
 
     function move(step as Number) as Void {
@@ -54,6 +82,7 @@ class HomeView extends WatchUi.View {
     private function select(index as Number) as Void {
         var last = _store.saved.list.size();
         _selected = index < 0 ? 0 : (index > last ? last : index);
+        restartIdle();
         WatchUi.requestUpdate();
     }
 
@@ -71,7 +100,7 @@ class HomeView extends WatchUi.View {
         if (_selected > routes.size()) {
             _selected = routes.size();
         }
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.setColor(Theme.text, Theme.background);
         dc.clear();
         dc.setAntiAlias(true);
         if (routes.size() == 0) {
@@ -84,33 +113,42 @@ class HomeView extends WatchUi.View {
         }
         PageDots.draw(dc, pageCount(), currentPage());
         drawAction(dc, _selected == routes.size());
+        Gear.draw(dc);
     }
 
     private function drawRoute(dc as Dc, top as Number, route as SavedRoute, isSelected as Boolean) as Void {
-        if (Layout.MARKS_SELECTION && isSelected) {
-            dc.setColor(SELECTED_COLOUR, Graphics.COLOR_TRANSPARENT);
+        if (Layout.HAS_ARROW_BUTTONS && isSelected) {
+            dc.setColor(Theme.selected, Graphics.COLOR_TRANSPARENT);
             fillPill(dc, top + Layout.HOME_ROW / 2, Layout.HOME_ROW - 8);
         }
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.text, Graphics.COLOR_TRANSPARENT);
         Label.draw(dc, top + Layout.HOME_NAME, Graphics.FONT_SMALL, route["name"] as String);
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.setColor(Theme.faintText, Graphics.COLOR_TRANSPARENT);
         Label.draw(dc, top + Layout.HOME_LENGTH, Graphics.FONT_XTINY, Distance.format((route["metres"] as Number).toFloat()));
-        if (!Layout.MARKS_SELECTION) {
+        if (!Layout.HAS_ARROW_BUTTONS) {
             var bottom = top + Layout.HOME_ROW;
-            dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Theme.line, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2);
             dc.drawLine(30, bottom, dc.getWidth() - 30, bottom);
         }
     }
 
     private function drawAction(dc as Dc, isSelected as Boolean) as Void {
-        var isMarked = Layout.MARKS_SELECTION && isSelected;
-        dc.setColor(ACTION_COLOUR, Graphics.COLOR_TRANSPARENT);
+        var isMarked = Layout.HAS_ARROW_BUTTONS && isSelected;
+        dc.setColor(Theme.action, Graphics.COLOR_TRANSPARENT);
         if (isMarked) {
             fillPill(dc, Layout.HOME_ACTION, dc.getFontHeight(Graphics.FONT_MEDIUM));
-            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.setColor(Theme.background, Graphics.COLOR_TRANSPARENT);
         }
-        Label.draw(dc, Layout.HOME_ACTION, Graphics.FONT_MEDIUM, "Get route");
+        var centred = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        dc.drawText(Layout.HOME_ACTION_X, Layout.HOME_ACTION, Graphics.FONT_MEDIUM, actionText(), centred);
+    }
+
+    private function actionText() as String {
+        if (_store.isDownloading) {
+            return "Getting " + _store.progress + "%";
+        }
+        return _store.isFull ? "Watch is full" : "Get route";
     }
 
     private function fillPill(dc as Dc, y as Number, height as Number) as Void {

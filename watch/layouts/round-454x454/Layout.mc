@@ -29,7 +29,9 @@ module Layout {
     const HOME_NAME = 36;
     const HOME_LENGTH = 76;
     const HOME_ACTION = 392;
-    const MARKS_SELECTION = true;
+    const HOME_ACTION_X = 227;
+    const GEAR = [] as Array<Number>;
+    const HAS_ARROW_BUTTONS = true;
     const QR_MODULE = 8;
     const QR_TOP = 60;
     const QR_FOOTER = 326;
@@ -43,7 +45,7 @@ module Layout {
     const BANNER_ICON_Y = 82;
     const MAP_CENTRE = 394;
     const MAP_CENTRE_SMALL_CANVAS = 318;
-    const MAP_CENTRE_OFF_ROUTE = 290;
+    const MAP_CENTRE_MIDDLE = 290;
     const WAITING_NAME = 186;
     const WAITING_CREDIT = 372;
     const GRID_TOP = 146;

@@ -75,3 +75,19 @@ function keepsContoursApartAndRemovesThemWithTheRoute(logger as Logger) as Boole
     Test.assert(Application.Storage.getValue("reliefa") == null);
     return true;
 }
+
+(:test)
+function remembersWhichRoutesWereTurnedDown(logger as Logger) as Boolean {
+    Application.Storage.clearValues();
+    var routes = new SavedRoutes();
+    routes.decline("a");
+    routes.decline("b");
+    Test.assert(new SavedRoutes().isDeclined("a"));
+    routes.add("a", makePack("Loop"));
+    Test.assert(!routes.isDeclined("a") && routes.isDeclined("b"));
+    for (var i = 0; i < 20; i++) {
+        routes.decline("other" + i);
+    }
+    Test.assert(!routes.isDeclined("b") && routes.isDeclined("other0"));
+    return true;
+}
