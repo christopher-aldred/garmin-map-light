@@ -164,8 +164,12 @@ class MapView extends WatchUi.View {
     }
 
     private function findHeading() as Float {
-        var compass = _canvas != null ? Sensor.getInfo().heading : null;
+        var compass = needsCompass() ? Sensor.getInfo().heading : null;
         return compass != null ? compass : _course;
+    }
+
+    private function needsCompass() as Boolean {
+        return _canvas != null && _page == 0 && System.getDisplayMode() != System.DISPLAY_MODE_OFF;
     }
 
     function refreshData() as Void {
