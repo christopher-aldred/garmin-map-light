@@ -8,11 +8,7 @@ import Toybox.WatchUi;
 class MapView extends WatchUi.View {
     private const ZOOM_WIDTHS = [300, 600, 1200] as Array<Number>;
     private const TURN_ZOOM_WIDTH = 170;
-    private const BANNER_HEIGHT = 88;
-    private const TEXT_LEFT = 100;
-    private const ICON_X = 56;
-    private const ICON_Y = 46;
-    private const REDRAW_PIXELS = 2;
+    private const REDRAW_PIXELS = 2 * Layout.SCALE;
     private const REDRAW_RADIANS = 0.1;
     private const DIM_REDRAW_MILLIS = 10000;
     private const TURN_COLOUR = 0xFFD400;
@@ -147,26 +143,13 @@ class MapView extends WatchUi.View {
         } else {
             drawWaiting(dc);
         }
-        drawPageDots(dc);
-    }
-
-    private function drawPageDots(dc as Dc) as Void {
-        var x = dc.getWidth() - 9;
-        for (var i = 0; i <= DataScreens.COUNT; i++) {
-            var y = dc.getHeight() / 2 + i * 16 - DataScreens.COUNT * 8;
-            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(x, y, 6);
-            dc.setColor(i == _page ? Graphics.COLOR_WHITE : Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(x, y, 4);
-        }
+        PageDots.draw(dc, DataScreens.COUNT + 1, _page);
     }
 
     private function drawWaiting(dc as Dc) as Void {
-        var centreX = dc.getWidth() / 2;
-        var centreY = dc.getHeight() / 2;
-        dc.drawText(centreX, centreY - 50, Graphics.FONT_SMALL, _pack.name, Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(centreX, centreY + 5, Graphics.FONT_XTINY, "Waiting for GPS", Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(centreX, dc.getHeight() - 60, Graphics.FONT_XTINY, "© OpenStreetMap", Graphics.TEXT_JUSTIFY_CENTER);
+        Label.draw(dc, Layout.WAITING_NAME, Graphics.FONT_SMALL, _pack.name);
+        Label.draw(dc, dc.getHeight() / 2 + 20, Graphics.FONT_XTINY, "Waiting for GPS");
+        Label.draw(dc, Layout.WAITING_CREDIT, Graphics.FONT_XTINY, "© OpenStreetMap");
     }
 
     private function isNearTurn() as Boolean {
@@ -176,9 +159,9 @@ class MapView extends WatchUi.View {
     private function drawMap(dc as Dc) as Void {
         var metres = widthInMetres();
         var scale = dc.getWidth().toFloat() / metres;
-        var centreY = _follower.onRoute ? 260 : 224;
+        var centreY = _follower.onRoute ? Layout.MAP_CENTRE : Layout.MAP_CENTRE_OFF_ROUTE;
         var bold = metres < ZOOM_WIDTHS[2];
-        var painter = new MapPainter(dc, dc.getWidth() / 2, centreY, BANNER_HEIGHT, _x, _y, _heading, scale);
+        var painter = new MapPainter(dc, dc.getWidth() / 2, centreY, Layout.BANNER_HEIGHT, _x, _y, _heading, scale);
         painter.drawMap(_pack, bold, metres <= ZOOM_WIDTHS[0]);
         painter.drawRoute(_follower.line, _follower.match.along, bold);
         _arrows.draw(painter, _follower.match.along, 1 / scale);
@@ -194,16 +177,16 @@ class MapView extends WatchUi.View {
             var background = _follower.joined ? OFF_ROUTE_COLOUR : Graphics.COLOR_BLACK;
             clearBanner(dc, background, Graphics.COLOR_WHITE);
             drawWayBackArrow(dc);
-            drawBannerText(dc, Distance.format(_follower.match.off), _follower.joined ? "Off route" : "To route", TEXT_LEFT);
+            drawBannerText(dc, Distance.format(_follower.match.off), _follower.joined ? "Off route" : "To route", Layout.BANNER_TEXT_LEFT);
         } else if (_follower.arrived) {
             clearBanner(dc, Graphics.COLOR_BLACK, Graphics.COLOR_WHITE);
-            drawBannerText(dc, "Arrived", _pack.name, 40);
+            drawBannerText(dc, "Arrived", _pack.name, Layout.BANNER_ARRIVED_LEFT);
         } else if (_follower.hasTurn()) {
             drawTurnBanner(dc);
         } else {
             clearBanner(dc, Graphics.COLOR_BLACK, Graphics.COLOR_WHITE);
             drawArrow(dc, 0.0);
-            drawBannerText(dc, Distance.format(_follower.metresLeft()), "To the end", TEXT_LEFT);
+            drawBannerText(dc, Distance.format(_follower.metresLeft()), "To the end", Layout.BANNER_TEXT_LEFT);
         }
     }
 
@@ -212,34 +195,40 @@ class MapView extends WatchUi.View {
         var distance = Distance.format(_follower.metresToTurn());
         if (isNearTurn()) {
             clearBanner(dc, TURN_COLOUR, Graphics.COLOR_BLACK);
-            drawBannerText(dc, side, "in " + distance, TEXT_LEFT);
+            drawBannerText(dc, side, "in " + distance, Layout.BANNER_TEXT_LEFT);
         } else {
             clearBanner(dc, Graphics.COLOR_BLACK, Graphics.COLOR_WHITE);
-            drawBannerText(dc, distance, side + (_follower.turnsOntoRoad() ? " on road" : " on path"), TEXT_LEFT);
+            drawBannerText(dc, distance, side + (_follower.turnsOntoRoad() ? " on road" : " on path"), Layout.BANNER_TEXT_LEFT);
         }
         drawTurnIcon(dc, _follower.turnsRight() ? 1 : -1);
     }
 
     private function clearBanner(dc as Dc, background as ColorType, foreground as ColorType) as Void {
         dc.setColor(background, Graphics.COLOR_TRANSPARENT);
-        dc.fillRectangle(0, 0, dc.getWidth(), BANNER_HEIGHT);
+        dc.fillRectangle(0, 0, dc.getWidth(), Layout.BANNER_HEIGHT);
         dc.setColor(foreground, Graphics.COLOR_TRANSPARENT);
     }
 
     private function drawBannerText(dc as Dc, title as String, detail as String, left as Number) as Void {
-        dc.drawText(left, 28, Graphics.FONT_MEDIUM, title, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        dc.drawText(left, 66, Graphics.FONT_XTINY, _goodFix ? detail : "Weak GPS", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        var aligned = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        var font = Graphics.FONT_XTINY;
+        var room = (dc.getWidth() + Layout.roomAt(Layout.BANNER_DETAIL, 0)) / 2 - left;
+        dc.drawText(left, Layout.BANNER_TITLE, Graphics.FONT_MEDIUM, title, aligned);
+        dc.drawText(left, Layout.BANNER_DETAIL, font, Label.fit(dc, font, _goodFix ? detail : "Weak GPS", room), aligned);
     }
 
     private function drawTurnIcon(dc as Dc, side as Number) as Void {
-        var stem = ICON_X - side * 14;
-        dc.setPenWidth(8);
-        dc.drawLine(stem, ICON_Y + 24, stem, ICON_Y - 12);
-        dc.drawLine(stem - side * 4, ICON_Y - 8, stem + side * 24, ICON_Y - 8);
+        var size = Layout.SCALE;
+        var across = side * size;
+        var stem = Layout.BANNER_ICON_X - across * 14;
+        var y = Layout.BANNER_ICON_Y;
+        dc.setPenWidth(8 * size);
+        dc.drawLine(stem, y + 24 * size, stem, y - 12 * size);
+        dc.drawLine(stem - across * 4, y - 8 * size, stem + across * 24, y - 8 * size);
         dc.fillPolygon([
-            [stem + side * 42, ICON_Y - 8],
-            [stem + side * 20, ICON_Y - 23],
-            [stem + side * 20, ICON_Y + 7]
+            [stem + across * 42, y - 8 * size],
+            [stem + across * 20, y - 23 * size],
+            [stem + across * 20, y + 7 * size]
         ] as Array<Point2D>);
     }
 
@@ -249,14 +238,16 @@ class MapView extends WatchUi.View {
     }
 
     private function drawArrow(dc as Dc, angle as Float) as Void {
-        var forwardX = Math.sin(angle);
-        var forwardY = -Math.cos(angle);
-        dc.setPenWidth(8);
-        dc.drawLine(ICON_X - forwardX * 24, ICON_Y - forwardY * 24, ICON_X + forwardX * 8, ICON_Y + forwardY * 8);
+        var forwardX = Math.sin(angle) * Layout.SCALE;
+        var forwardY = -Math.cos(angle) * Layout.SCALE;
+        var x = Layout.BANNER_ICON_X;
+        var y = Layout.BANNER_ICON_Y;
+        dc.setPenWidth(8 * Layout.SCALE);
+        dc.drawLine(x - forwardX * 24, y - forwardY * 24, x + forwardX * 8, y + forwardY * 8);
         dc.fillPolygon([
-            [ICON_X + forwardX * 26, ICON_Y + forwardY * 26],
-            [ICON_X + forwardX * 4 - forwardY * 15, ICON_Y + forwardY * 4 + forwardX * 15],
-            [ICON_X + forwardX * 4 + forwardY * 15, ICON_Y + forwardY * 4 - forwardX * 15]
+            [x + forwardX * 26, y + forwardY * 26],
+            [x + forwardX * 4 - forwardY * 15, y + forwardY * 4 + forwardX * 15],
+            [x + forwardX * 4 + forwardY * 15, y + forwardY * 4 - forwardX * 15]
         ] as Array<Point2D>);
     }
 }

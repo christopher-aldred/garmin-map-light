@@ -3,13 +3,13 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 class HomeView extends WatchUi.View {
-    static const DIVIDER = 270;
     private const ROWS = 3;
-    private const ROW_HEIGHT = 90;
+    private const DIVIDER = Layout.HOME_TOP + ROWS * Layout.HOME_ROW;
     private const ACTION_COLOUR = 0xFFD400;
+    private const SELECTED_COLOUR = 0x333333;
 
     private var _store as RouteStore;
-    private var _page as Number = 0;
+    private var _selected as Number = 0;
 
     function initialize(store as RouteStore) {
         View.initialize();
@@ -20,54 +20,101 @@ class HomeView extends WatchUi.View {
         _store.report();
     }
 
+    function move(step as Number) as Void {
+        select(_selected + step);
+    }
+
     function turnPage(step as Number) as Void {
-        _page += step;
+        var page = currentPage() + step;
+        if (page >= 0 && page < pageCount()) {
+            select(page * ROWS);
+        }
+    }
+
+    function selected() as SavedRoute? {
+        var routes = _store.saved.list;
+        return _selected < routes.size() ? routes[_selected] : null;
+    }
+
+    function selectAt(y as Number) as Boolean {
+        var routes = _store.saved.list.size();
+        if (y >= DIVIDER) {
+            select(routes);
+            return true;
+        }
+        var row = (y - Layout.HOME_TOP) / Layout.HOME_ROW;
+        var index = currentPage() * ROWS + row;
+        if (y < Layout.HOME_TOP || index >= routes) {
+            return false;
+        }
+        select(index);
+        return true;
+    }
+
+    private function select(index as Number) as Void {
+        var last = _store.saved.list.size();
+        _selected = index < 0 ? 0 : (index > last ? last : index);
         WatchUi.requestUpdate();
     }
 
-    function routeAt(y as Number) as SavedRoute? {
-        var routes = _store.saved.list;
-        var index = _page * ROWS + y / ROW_HEIGHT;
-        return index < routes.size() ? routes[index] : null;
+    private function pageCount() as Number {
+        return (_store.saved.list.size() + ROWS - 1) / ROWS;
+    }
+
+    private function currentPage() as Number {
+        var page = _selected / ROWS;
+        return page > 0 && page >= pageCount() ? pageCount() - 1 : page;
     }
 
     function onUpdate(dc as Dc) as Void {
+        var routes = _store.saved.list;
+        if (_selected > routes.size()) {
+            _selected = routes.size();
+        }
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         dc.setAntiAlias(true);
-        var pages = (_store.saved.list.size() + ROWS - 1) / ROWS;
-        _page = _page >= pages ? pages - 1 : _page;
-        _page = _page < 0 ? 0 : _page;
-        if (pages == 0) {
-            drawLine(dc, DIVIDER / 2, Graphics.FONT_SMALL, "No routes yet");
+        if (routes.size() == 0) {
+            Label.draw(dc, (Layout.HOME_TOP + DIVIDER) / 2, Graphics.FONT_SMALL, "No routes yet");
         }
-        for (var row = 0; row < ROWS; row++) {
-            drawRoute(dc, row * ROW_HEIGHT);
+        var first = currentPage() * ROWS;
+        for (var row = 0; row < ROWS && first + row < routes.size(); row++) {
+            var top = Layout.HOME_TOP + row * Layout.HOME_ROW;
+            drawRoute(dc, top, routes[first + row], first + row == _selected);
         }
-        for (var i = 0; pages > 1 && i < pages; i++) {
-            dc.setColor(i == _page ? Graphics.COLOR_WHITE : Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(dc.getWidth() - 9, DIVIDER / 2 + i * 16 - (pages - 1) * 8, 4);
-        }
-        dc.setColor(ACTION_COLOUR, Graphics.COLOR_TRANSPARENT);
-        drawLine(dc, (DIVIDER + dc.getHeight()) / 2, Graphics.FONT_MEDIUM, "Get route");
+        PageDots.draw(dc, pageCount(), currentPage());
+        drawAction(dc, _selected == routes.size());
     }
 
-    private function drawRoute(dc as Dc, top as Number) as Void {
-        var route = routeAt(top);
-        if (route == null) {
-            return;
+    private function drawRoute(dc as Dc, top as Number, route as SavedRoute, isSelected as Boolean) as Void {
+        if (Layout.MARKS_SELECTION && isSelected) {
+            dc.setColor(SELECTED_COLOUR, Graphics.COLOR_TRANSPARENT);
+            fillPill(dc, top + Layout.HOME_ROW / 2, Layout.HOME_ROW - 8);
         }
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        drawLine(dc, top + 32, Graphics.FONT_SMALL, route["name"] as String);
+        Label.draw(dc, top + Layout.HOME_NAME, Graphics.FONT_SMALL, route["name"] as String);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        drawLine(dc, top + 65, Graphics.FONT_XTINY, Distance.format((route["metres"] as Number).toFloat()));
-        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(2);
-        dc.drawLine(30, top + ROW_HEIGHT, dc.getWidth() - 30, top + ROW_HEIGHT);
+        Label.draw(dc, top + Layout.HOME_LENGTH, Graphics.FONT_XTINY, Distance.format((route["metres"] as Number).toFloat()));
+        if (!Layout.MARKS_SELECTION) {
+            var bottom = top + Layout.HOME_ROW;
+            dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(2);
+            dc.drawLine(30, bottom, dc.getWidth() - 30, bottom);
+        }
     }
 
-    private function drawLine(dc as Dc, y as Number, font as FontDefinition, text as String) as Void {
-        var fitted = Graphics.fitTextToArea(text, font, dc.getWidth() - 44, dc.getFontHeight(font), true);
-        dc.drawText(dc.getWidth() / 2, y, font, fitted != null ? fitted : text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    private function drawAction(dc as Dc, isSelected as Boolean) as Void {
+        var isMarked = Layout.MARKS_SELECTION && isSelected;
+        dc.setColor(ACTION_COLOUR, Graphics.COLOR_TRANSPARENT);
+        if (isMarked) {
+            fillPill(dc, Layout.HOME_ACTION, dc.getFontHeight(Graphics.FONT_MEDIUM));
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        }
+        Label.draw(dc, Layout.HOME_ACTION, Graphics.FONT_MEDIUM, "Get route");
+    }
+
+    private function fillPill(dc as Dc, y as Number, height as Number) as Void {
+        var width = Layout.roomAt(y, height * 2 / 3);
+        dc.fillRoundedRectangle((dc.getWidth() - width) / 2, y - height / 2, width, height, height / 3);
     }
 }

@@ -17,45 +17,49 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(event as ClickEvent) as Boolean {
-        var y = event.getCoordinates()[1];
-        if (y >= HomeView.DIVIDER) {
-            showSend();
-        } else {
-            chooseSport(_view.routeAt(y));
+        if (_view.selectAt(event.getCoordinates()[1])) {
+            openSelected();
         }
         return true;
     }
 
     function onKey(event as KeyEvent) as Boolean {
-        if (event.getKey() != WatchUi.KEY_ENTER) {
+        var key = event.getKey();
+        if (key == WatchUi.KEY_ENTER) {
+            openSelected();
+        } else if (key == WatchUi.KEY_DOWN) {
+            _view.move(1);
+        } else if (key == WatchUi.KEY_UP) {
+            _view.move(-1);
+        } else {
             return false;
         }
-        if (_store.saved.list.size() == 0) {
-            showSend();
+        return true;
+    }
+
+    function onSwipe(event as SwipeEvent) as Boolean {
+        var direction = event.getDirection();
+        if (direction == WatchUi.SWIPE_UP) {
+            _view.turnPage(1);
+        } else if (direction == WatchUi.SWIPE_DOWN) {
+            _view.turnPage(-1);
         } else {
-            chooseSport(_view.routeAt(0));
+            return false;
         }
         return true;
     }
 
-    function onNextPage() as Boolean {
-        _view.turnPage(1);
-        return true;
-    }
-
-    function onPreviousPage() as Boolean {
-        _view.turnPage(-1);
-        return true;
+    private function openSelected() as Void {
+        var route = _view.selected();
+        if (route != null) {
+            WatchUi.pushView(ChooseSportDelegate.makeMenu(route), new ChooseSportDelegate(_store, route), WatchUi.SLIDE_LEFT);
+        } else {
+            showSend();
+        }
     }
 
     private function showSend() as Void {
         var view = new SendView(_store);
         WatchUi.switchToView(view, new SendDelegate(view, _store), WatchUi.SLIDE_LEFT);
-    }
-
-    private function chooseSport(route as SavedRoute?) as Void {
-        if (route != null) {
-            WatchUi.pushView(ChooseSportDelegate.makeMenu(route), new ChooseSportDelegate(_store, route), WatchUi.SLIDE_LEFT);
-        }
     }
 }

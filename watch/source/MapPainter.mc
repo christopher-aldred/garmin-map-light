@@ -4,9 +4,9 @@ import Toybox.Math;
 
 class MapPainter {
     private const BOUNDS_LENGTH = 4;
-    private const ARROW_HEAD = 14;
-    private const DASH = 7;
-    private const DASH_STEP = 12;
+    private const ARROW_HEAD = 14 * Layout.SCALE;
+    private const DASH = 7 * Layout.SCALE;
+    private const DASH_STEP = 12 * Layout.SCALE;
     private const MAX_DASHES = 500;
     private const EDGE = 8;
     private const ROUTE_COLOUR = 0xFFD400;
@@ -62,7 +62,7 @@ class MapPainter {
     }
 
     function drawRoute(line as RouteLine, walked as Float, bold as Boolean) as Void {
-        var width = bold ? 7 : 5;
+        var width = scaled(bold ? 7 : 5);
         _dc.setPenWidth(width);
         var route = line.points;
         var here = line.findSegment(walked);
@@ -124,8 +124,8 @@ class MapPainter {
             points.add(screenX(line[i], line[i + 1]));
             points.add(screenY(line[i], line[i + 1]));
         }
-        strokeArrow(points, Graphics.COLOR_BLACK, 11, 4);
-        strokeArrow(points, Graphics.COLOR_WHITE, 5, 0);
+        strokeArrow(points, Graphics.COLOR_BLACK, scaled(11), scaled(4));
+        strokeArrow(points, Graphics.COLOR_WHITE, scaled(5), 0);
     }
 
     private function strokeArrow(points as Array<Float>, colour as ColorType, width as Number, border as Number) as Void {
@@ -171,18 +171,19 @@ class MapPainter {
         var last = route.size() - 2;
         var x = screenX(route[last], route[last + 1]);
         var y = screenY(route[last], route[last + 1]);
+        var side = scaled(13);
         _dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        _dc.fillPolygon([[x, y - 13], [x + 13, y + 9], [x - 13, y + 9]] as Array<Point2D>);
+        _dc.fillPolygon([[x, y - side], [x + side, y + scaled(9)], [x - side, y + scaled(9)]] as Array<Point2D>);
     }
 
     function drawWayBack(x as Float, y as Float) as Void {
         _dc.setColor(OFF_ROUTE_COLOUR, Graphics.COLOR_TRANSPARENT);
-        _dc.setPenWidth(4);
+        _dc.setPenWidth(scaled(4));
         drawDashes(_centreX.toFloat(), _centreY.toFloat(), screenX(x, y), screenY(x, y));
     }
 
     function drawPosition() as Void {
-        fillArrow(Graphics.COLOR_BLACK, 4);
+        fillArrow(Graphics.COLOR_BLACK, scaled(4));
         fillArrow(Graphics.COLOR_WHITE, 0);
     }
 
@@ -195,13 +196,18 @@ class MapPainter {
     }
 
     private function fillArrow(colour as ColorType, border as Number) as Void {
+        var side = scaled(12) + border;
         _dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
         _dc.fillPolygon([
-            [_centreX, _centreY - 17 - border * 2],
-            [_centreX + 12 + border, _centreY + 12 + border],
-            [_centreX, _centreY + 5 + border],
-            [_centreX - 12 - border, _centreY + 12 + border]
+            [_centreX, _centreY - scaled(17) - border * 2],
+            [_centreX + side, _centreY + side],
+            [_centreX, _centreY + scaled(5) + border],
+            [_centreX - side, _centreY + side]
         ] as Array<Point2D>);
+    }
+
+    private function scaled(pixels as Number) as Number {
+        return Math.round(pixels * Layout.SCALE).toNumber();
     }
 
     private function drawRoutePart(ax as Numeric, ay as Numeric, bx as Numeric, by as Numeric, colour as ColorType, width as Number) as Void {
@@ -264,7 +270,7 @@ class MapPainter {
         var centreX = _centreX;
         var centreY = _centreY;
         dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
-        dc.setPenWidth(width);
+        dc.setPenWidth(scaled(width));
         var visible = pickVisible(layer);
         var count = visible.size();
         for (var i = 0; i < count; i++) {

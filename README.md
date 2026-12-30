@@ -1,6 +1,6 @@
 # Map Nav
 
-An offline map with turn-by-turn directions for the Garmin Venu Sq 2. Install the watch app once, then send it any GPX file from your phone. It follows the route you give it: no rerouting, no contours.
+An offline map with turn-by-turn directions for the Garmin Venu Sq 2 and Forerunner 965. Install the watch app once, then send it any GPX file from your phone. It follows the route you give it: no rerouting, no contours.
 
 ## Use it
 
@@ -8,6 +8,8 @@ An offline map with turn-by-turn directions for the Garmin Venu Sq 2. Install th
 2. Scan it with your phone's camera. The page opens for your watch and remembers it, so next time you can go straight to https://approach-live.up.railway.app. Choose a GPX file, or tap **Draw a route**.
 3. Tap the watch, with your phone nearby, online and running Garmin Connect. If several routes are waiting, pick one. It joins the routes already on the watch.
 4. Tap a route and choose how to record it. From here the phone isn't needed. **Remove route** is in the same menu.
+
+On the Forerunner 965 the buttons work too: up and down move through the routes and **Get route**, and START picks. On the map, up and down change screen and START zooms.
 
 On Android, open the page in Chrome and tap **Install**. After that, sharing a GPX file from another app offers **Send to watch**, which opens the page with the file chosen. iPhones don't support this.
 
@@ -24,12 +26,12 @@ On the move, swipe up or down for the data screens: time, distance, pace, averag
 - `web/`: the page. It turns the GPX into a small route pack in the browser, with map data from OpenStreetMap and heights from the open [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), not from the GPX. The GPX file itself isn't uploaded.
 - `server/`: serves the page and keeps up to 10 routes for each watch code until they are removed. Anyone with a code can see, load and remove its routes.
 - `lib/`: snapping, the GPX conversion and the check on what may be stored.
-- `watch/`: the watch app.
+- `watch/`: the watch app. `watch/layouts/` has the screen positions for each watch shape.
 
 ## Limits
 
 - The phone link refuses large responses (error -402), so the watch fetches a route in parts of about 4 KB.
-- The watch keeps as many routes as fit. Garmin gives no total for this model; a route with its map takes 3 to 30 KB. When it's full, the app asks you to remove one.
+- The watch keeps as many routes as fit. Garmin's device files list 10 MB of app storage for these watches; a route with its map takes 3 to 30 KB. If it fills up, the app asks you to remove one.
 - Garmin allows 32 KB per saved value and 240,000 instructions per screen update. Long routes get a simpler map with less around them; very long ones have to be split.
 - The page loads the map in squares of about 2 km along the route, up to 48 of them.
 - The page uses OpenStreetMap's main API and map tiles, which suit personal use. Use another map source before giving this to many people.
@@ -42,16 +44,17 @@ It runs as a Railway Function (project **Approach**, environment **live**) with 
 
 The website's address is in `watch/resources/strings/strings.xml` (`Site`). You need a computer, a USB cable, Java, and a free Garmin account.
 
-1. Install [Garmin's Connect IQ SDK Manager](https://developer.garmin.com/connect-iq/sdk/), sign in, and download the latest SDK and the Venu Sq 2 device.
+1. Install [Garmin's Connect IQ SDK Manager](https://developer.garmin.com/connect-iq/sdk/), sign in, and download the latest SDK and your watch's device.
 2. In Visual Studio Code, install Garmin's **Monkey C** extension and open the `watch` folder.
 3. From the command palette, run **Monkey C: Generate a Developer Key**. Keep the key: updates need the same one.
-4. Run **Monkey C: Build for Device**, and pick `venusq2` (`venusq2m` for the Music edition) and a release build.
+4. Run **Monkey C: Build for Device**, and pick `venusq2` (`venusq2m` for the Music edition) or `fr965` and a release build.
 
 Or from a terminal in `watch`, with your key:
 
 ```sh
 mkdir -p bin
 monkeyc -f monkey.jungle -d venusq2 -o bin/approach.prg -y developer_key -r
+monkeyc -f monkey.jungle -d fr965 -o bin/map-nav-fr965.prg -y developer_key -r
 ```
 
 Connect the watch by USB and copy the `.prg` file to its `GARMIN/APPS` folder. On a Mac this needs an MTP app such as OpenMTP.

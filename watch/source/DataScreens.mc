@@ -7,8 +7,8 @@ import Toybox.System;
 class DataScreens {
     static const COUNT = 3;
     private const LABEL_COLOUR = 0xAAAAAA;
-    private const TOP_ROW = 118;
-    private const ROW = 108;
+    private const VALUE_HEIGHT = 44;
+    private const FIELD_GAP = 24;
     private const SLOWEST = 0.3;
     private const NOTHING = "--";
 
@@ -75,30 +75,35 @@ class DataScreens {
 
     private function drawGrid(dc as Dc) as Void {
         var middle = dc.getWidth() / 2;
+        var top = Layout.GRID_TOP;
+        var row = Layout.GRID_ROW;
         dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
-        dc.drawLine(20, TOP_ROW, dc.getWidth() - 20, TOP_ROW);
-        dc.drawLine(20, TOP_ROW + ROW, dc.getWidth() - 20, TOP_ROW + ROW);
-        dc.drawLine(middle, TOP_ROW + 12, middle, TOP_ROW + 2 * ROW - 12);
+        dc.drawLine(20, top, dc.getWidth() - 20, top);
+        dc.drawLine(20, top + row, dc.getWidth() - 20, top + row);
+        dc.drawLine(middle, top + 12, middle, top + 2 * row - 12);
     }
 
     private function drawTop(dc as Dc, label as String, value as String) as Void {
-        var fonts = [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE] as Array<FontDefinition>;
-        drawValue(dc, dc.getWidth() / 2, 12, label, value, fonts, dc.getWidth() - 60);
+        var y = Layout.GRID_FIRST_VALUE;
+        drawValue(dc, dc.getWidth() / 2, Layout.GRID_FIRST_LABEL, y, label, value, Layout.GRID_FIRST_FONTS, Layout.roomAt(y, VALUE_HEIGHT));
     }
 
     private function drawField(dc as Dc, column as Number, row as Number, label as String, value as String) as Void {
-        var fonts = [Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL] as Array<FontDefinition>;
-        var width = dc.getWidth() / 2;
-        drawValue(dc, width / 2 + column * width, TOP_ROW + row * ROW + 8, label, value, fonts, width - 24);
+        var top = Layout.GRID_TOP + row * Layout.GRID_ROW;
+        var x = dc.getWidth() / 2 + (2 * column - 1) * Layout.GRID_COLUMN;
+        var y = top + Layout.GRID_VALUE;
+        var inside = 2 * Layout.GRID_COLUMN - FIELD_GAP;
+        var outside = Layout.roomAt(y, VALUE_HEIGHT) - 2 * Layout.GRID_COLUMN;
+        drawValue(dc, x, top + Layout.GRID_LABEL, y, label, value, Layout.GRID_FONTS, outside < inside ? outside : inside);
     }
 
-    private function drawValue(dc as Dc, x as Number, top as Number, label as String, value as String, fonts as Array<FontDefinition>, room as Number) as Void {
+    private function drawValue(dc as Dc, x as Number, labelY as Number, valueY as Number, label as String, value as String, fonts as Array<FontDefinition>, room as Number) as Void {
         var centred = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(LABEL_COLOUR, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, top + 16, Graphics.FONT_XTINY, label, centred);
+        dc.drawText(x, labelY, Graphics.FONT_XTINY, label, centred);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, top + 64, pickFont(dc, value, fonts, room), value, centred);
+        dc.drawText(x, valueY, pickFont(dc, value, fonts, room), value, centred);
     }
 
     private function pickFont(dc as Dc, value as String, fonts as Array<FontDefinition>, room as Number) as FontDefinition {

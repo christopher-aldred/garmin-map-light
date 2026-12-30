@@ -2,10 +2,6 @@ import Toybox.Graphics;
 import Toybox.Lang;
 
 class ElevationProfile {
-    private const LEFT = 20;
-    private const RIGHT = 24;
-    private const TOP = 104;
-    private const BOTTOM = 294;
     private const LEAST_RANGE = 400;
     private const STEEPEST = 0.2;
     private const REDRAW_METRES = 10;
@@ -72,10 +68,10 @@ class ElevationProfile {
         }
         drawPlace(dc, done);
         dc.setColor(LABEL_COLOUR, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(middle, 28, Graphics.FONT_XTINY, "Elevation", centred);
-        dc.drawText(middle, BOTTOM + 28, Graphics.FONT_XTINY, formatHeight(_lowest) + " to " + formatHeight(_highest) + " m", centred);
+        dc.drawText(middle, Layout.PROFILE_TITLE, Graphics.FONT_XTINY, "Elevation", centred);
+        dc.drawText(middle, Layout.PROFILE_RANGE, Graphics.FONT_XTINY, formatHeight(_lowest) + " to " + formatHeight(_highest) + " m", centred);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(middle, 66, Graphics.FONT_SMALL, Distance.format(along) + " of " + Distance.format(length), centred);
+        dc.drawText(middle, Layout.PROFILE_PLACE, Layout.PROFILE_FONT, Distance.format(along) + " of " + Distance.format(length), centred);
     }
 
     function steepness(bar as Number, metres as Float) as Float {
@@ -107,10 +103,10 @@ class ElevationProfile {
         }
         dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
         dc.fillPolygon([
-            [left, BOTTOM],
+            [left, Layout.PROFILE_BOTTOM],
             [left, yAt(bar, from)],
             [right, yAt(bar, to)],
-            [right, BOTTOM]
+            [right, Layout.PROFILE_BOTTOM]
         ] as Array<Point2D>);
     }
 
@@ -121,18 +117,18 @@ class ElevationProfile {
         }
         var x = xAt(dc, done);
         var y = yAt(bar, done);
-        dc.setPenWidth(3);
+        dc.setPenWidth(3 * Layout.SCALE);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(x, y, x, BOTTOM);
+        dc.drawLine(x, y, x, Layout.PROFILE_BOTTOM);
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x, y, 11);
+        dc.fillCircle(x, y, 11 * Layout.SCALE);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(x, y, 8);
+        dc.fillCircle(x, y, 8 * Layout.SCALE);
     }
 
     private function xAt(dc as Dc, bars as Float) as Number {
-        var width = dc.getWidth() - LEFT - RIGHT;
-        return (LEFT + bars * width / (_heights.size() - 1)).toNumber();
+        var width = dc.getWidth() - Layout.PROFILE_LEFT - Layout.PROFILE_RIGHT;
+        return (Layout.PROFILE_LEFT + bars * width / (_heights.size() - 1)).toNumber();
     }
 
     private function yAt(bar as Number, bars as Float) as Number {
@@ -141,7 +137,7 @@ class ElevationProfile {
         if (range < LEAST_RANGE) {
             range = LEAST_RANGE;
         }
-        return (BOTTOM - 10 - (height - _lowest) * (BOTTOM - TOP - 10) / range).toNumber();
+        return (Layout.PROFILE_BOTTOM - 10 - (height - _lowest) * (Layout.PROFILE_BOTTOM - Layout.PROFILE_TOP - 10) / range).toNumber();
     }
 
     private function formatHeight(tenths as Number) as String {

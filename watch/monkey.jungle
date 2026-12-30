@@ -1,2 +1,7 @@
 project.manifest = manifest.xml
 project.typecheck = 3
+
+base.sourcePath = source
+fr965.sourcePath = $(base.sourcePath);layouts/round-454x454
+venusq2.sourcePath = $(base.sourcePath);layouts/rectangle-320x360
+venusq2m.sourcePath = $(base.sourcePath);layouts/rectangle-320x360

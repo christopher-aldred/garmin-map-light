@@ -4,10 +4,6 @@ import Toybox.Lang;
 import Toybox.WatchUi;
 
 class SendView extends WatchUi.View {
-    private const MODULE = 8;
-    private const QR_TOP = 32;
-    private const FOOTER_TOP = 304;
-
     private var _store as RouteStore;
     private var _qr as QrCode;
     private var _message as String = "Tap when sent";
@@ -91,10 +87,10 @@ class SendView extends WatchUi.View {
     function onUpdate(dc as Dc) as Void {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_WHITE);
         dc.clear();
-        _qr.draw(dc, (dc.getWidth() - QrCode.SIZE * MODULE) / 2, QR_TOP, MODULE);
-        dc.fillRectangle(0, FOOTER_TOP, dc.getWidth(), dc.getHeight() - FOOTER_TOP);
+        _qr.draw(dc, (dc.getWidth() - QrCode.SIZE * Layout.QR_MODULE) / 2, Layout.QR_TOP, Layout.QR_MODULE);
+        dc.fillRectangle(0, Layout.QR_FOOTER, dc.getWidth(), dc.getHeight() - Layout.QR_FOOTER);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         var footer = _downloading ? _message + " " + _store.progress + "%" : _message;
-        dc.drawText(dc.getWidth() / 2, FOOTER_TOP + 25, Graphics.FONT_XTINY, footer, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        Label.draw(dc, Layout.QR_MESSAGE, Graphics.FONT_XTINY, footer);
     }
 }

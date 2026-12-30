@@ -3,8 +3,8 @@ import Toybox.Lang;
 class TurnArrows {
     private const TURN_FIELDS = 3;
     private const MOST_ARROWS = 8;
-    private const PIXELS_BEFORE = 16;
-    private const PIXELS_AFTER = 32;
+    private const PIXELS_BEFORE = 16 * Layout.SCALE;
+    private const PIXELS_AFTER = 32 * Layout.SCALE;
 
     private var _line as RouteLine;
     private var _turns as Line;

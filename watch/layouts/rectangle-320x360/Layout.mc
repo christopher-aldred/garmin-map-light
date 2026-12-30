@@ -1,0 +1,49 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+
+module Layout {
+    const SCALE = 1.0;
+    const DOT_RIGHT = 9;
+    const HOME_TOP = 0;
+    const HOME_ROW = 90;
+    const HOME_NAME = 32;
+    const HOME_LENGTH = 65;
+    const HOME_ACTION = 315;
+    const MARKS_SELECTION = false;
+    const QR_MODULE = 8;
+    const QR_TOP = 32;
+    const QR_FOOTER = 304;
+    const QR_MESSAGE = 329;
+    const BANNER_HEIGHT = 88;
+    const BANNER_TITLE = 28;
+    const BANNER_DETAIL = 66;
+    const BANNER_TEXT_LEFT = 100;
+    const BANNER_ARRIVED_LEFT = 40;
+    const BANNER_ICON_X = 56;
+    const BANNER_ICON_Y = 46;
+    const MAP_CENTRE = 260;
+    const MAP_CENTRE_OFF_ROUTE = 224;
+    const WAITING_NAME = 150;
+    const WAITING_CREDIT = 313;
+    const GRID_TOP = 118;
+    const GRID_ROW = 108;
+    const GRID_COLUMN = 80;
+    const GRID_LABEL = 24;
+    const GRID_VALUE = 72;
+    const GRID_FIRST_LABEL = 28;
+    const GRID_FIRST_VALUE = 76;
+    const PROFILE_LEFT = 20;
+    const PROFILE_RIGHT = 24;
+    const PROFILE_TOP = 104;
+    const PROFILE_BOTTOM = 294;
+    const PROFILE_TITLE = 28;
+    const PROFILE_PLACE = 66;
+    const PROFILE_RANGE = 322;
+    const PROFILE_FONT = Graphics.FONT_SMALL;
+    const GRID_FIRST_FONTS = [Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE] as Array<FontDefinition>;
+    const GRID_FONTS = [Graphics.FONT_NUMBER_MILD, Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL] as Array<FontDefinition>;
+
+    function roomAt(y as Number, height as Number) as Number {
+        return 276;
+    }
+}
