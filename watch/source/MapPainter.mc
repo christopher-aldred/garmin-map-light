@@ -164,6 +164,10 @@ class MapPainter {
         }
     }
 
+    function isInView(point as Array<Float>) as Boolean {
+        return point[0] >= _minX && point[0] <= _maxX && point[1] >= _minY && point[1] <= _maxY;
+    }
+
     function drawDirectionHint(tail as Array<Float>, tip as Array<Float>, bold as Boolean) as Void {
         var x = screenX((tail[0] + tip[0]) / 2, (tail[1] + tip[1]) / 2);
         var y = screenY((tail[0] + tip[0]) / 2, (tail[1] + tip[1]) / 2);

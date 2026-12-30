@@ -4,7 +4,7 @@ class DirectionHints {
     private const STEP_PIXELS = 50 * Layout.SCALE;
     private const CLEAR_PIXELS = 26 * Layout.SCALE;
     private const HALF_PIXELS = 8 * Layout.SCALE;
-    private const METRES_AHEAD = 500;
+    private const METRES_AHEAD = 1000;
     private const STRAIGHT_SHARE = 0.98;
 
     private var _line as RouteLine;
@@ -17,7 +17,9 @@ class DirectionHints {
         var half = HALF_PIXELS * metresPerPixel;
         var places = pick(along, taken, metresPerPixel);
         for (var i = 0; i < places.size(); i++) {
-            painter.drawDirectionHint(_line.pointAt(places[i] - half), _line.pointAt(places[i] + half), bold);
+            if (painter.isInView(_line.pointAt(places[i]))) {
+                painter.drawDirectionHint(_line.pointAt(places[i] - half), _line.pointAt(places[i] + half), bold);
+            }
         }
     }
 

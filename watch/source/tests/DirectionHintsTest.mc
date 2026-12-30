@@ -37,7 +37,7 @@ function hintsStayOffBends(logger as Logger) as Boolean {
 }
 
 (:test)
-function hintsShowOnlyInTheNextFiveHundredMetres(logger as Logger) as Boolean {
+function hintsShowOnlyInTheNextKilometre(logger as Logger) as Boolean {
     var hints = new DirectionHints(new RouteLine([0, 0, 0, 3000] as Line));
     var zooms = [0.4, 0.7, 1.3, 2.6, 3.8] as Array<Float>;
     for (var i = 0; i < zooms.size(); i++) {
@@ -46,7 +46,7 @@ function hintsShowOnlyInTheNextFiveHundredMetres(logger as Logger) as Boolean {
         Test.assert(places[0] > 1000);
         var step = 50 * Layout.SCALE * zooms[i];
         var last = places[places.size() - 1];
-        Test.assert(last > 1499 - step && last <= 1500);
+        Test.assert(last > 1999 - step && last <= 2000);
     }
     return true;
 }
