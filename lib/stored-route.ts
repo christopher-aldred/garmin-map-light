@@ -68,7 +68,7 @@ export function readStoredRoute(value: unknown): RoutePack | null {
   };
 }
 
-export const SPORTS = ["walk", "run", "bike", "mountaineer"] as const;
+export const SPORTS = ["walk", "hike", "run", "bike", "mountaineer"] as const;
 export type Sport = (typeof SPORTS)[number];
 
 export function readSport(value: unknown): Sport | null {

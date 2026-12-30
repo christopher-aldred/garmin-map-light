@@ -19,6 +19,9 @@ module WalkStarter {
     }
 
     function findSport(name as String) as Activity.Sport {
+        if (name.equals("hike")) {
+            return Activity.SPORT_HIKING;
+        }
         if (name.equals("run")) {
             return Activity.SPORT_RUNNING;
         }

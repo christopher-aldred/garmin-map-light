@@ -82,6 +82,7 @@ it("names places, and addresses without a name", () => {
 it("asks for a cycling route only for a bike ride", () => {
   const to = { lat: 53.4, lon: -1.5 };
   expect(routeUrl(here, to, "bike")).toContain("/routed-bike/");
+  expect(routeUrl(here, to, "hike")).toContain("/routed-foot/");
   expect(routeUrl(here, to, "mountaineer")).toContain("/routed-foot/");
   expect(routeUrl(here, to, "run")).toContain(
     "/routed-foot/route/v1/foot/-1.470000,53.380000;-1.500000,53.400000?",

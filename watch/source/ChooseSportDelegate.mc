@@ -8,8 +8,8 @@ class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
     private var _route as SavedRoute;
 
     static function makeMenu() as Menu2 {
-        var sports = [Activity.SPORT_WALKING, Activity.SPORT_RUNNING, Activity.SPORT_CYCLING] as Array<Activity.Sport>;
-        var names = [Rez.Strings.Walk, Rez.Strings.Run, Rez.Strings.Bike] as Array<ResourceId>;
+        var sports = [Activity.SPORT_WALKING, Activity.SPORT_HIKING, Activity.SPORT_RUNNING, Activity.SPORT_CYCLING] as Array<Activity.Sport>;
+        var names = [Rez.Strings.Walk, Rez.Strings.Hike, Rez.Strings.Run, Rez.Strings.Bike] as Array<ResourceId>;
         if (Layout.MOUNTAINEERS) {
             sports.add(Activity.SPORT_MOUNTAINEERING);
             names.add(Rez.Strings.Mountaineering);

@@ -29,7 +29,8 @@ class Walk {
         try {
             return ActivityRecording.createSession({:name => name, :sport => sport});
         } catch (refusal instanceof Lang.Exception) {
-            return ActivityRecording.createSession({:name => name, :sport => Activity.SPORT_HIKING});
+            var nearest = sport == Activity.SPORT_MOUNTAINEERING ? Activity.SPORT_HIKING : Activity.SPORT_WALKING;
+            return ActivityRecording.createSession({:name => name, :sport => nearest});
         }
     }
 

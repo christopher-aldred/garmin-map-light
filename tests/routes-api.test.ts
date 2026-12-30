@@ -240,6 +240,12 @@ it("starts only the last route asked for, and not long afterwards", async () => 
   expect((await matchWatch(first, second)).start).toBeUndefined();
 });
 
+it("starts a route as a hike", async () => {
+  const id = await send("Loop");
+  await askToStart(id, "hike");
+  expect((await matchWatch(id)).start.sport).toBe("hike");
+});
+
 it("refuses to start an unknown sport or a removed route", async () => {
   const id = await send("Loop");
   expect((await askToStart(id, "swim")).status).toBe(400);
