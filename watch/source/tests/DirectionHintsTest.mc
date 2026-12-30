@@ -27,7 +27,7 @@ function hintsDoNotPileUpOnTheWayBack(logger as Logger) as Boolean {
 
 (:test)
 function hintsStayOffBends(logger as Logger) as Boolean {
-    var step = (42 * Layout.SCALE).toNumber();
+    var step = (50 * Layout.SCALE).toNumber();
     var hints = new DirectionHints(new RouteLine([0, 0, 0, step * 2, 500, step * 2] as Line));
     var places = hints.pick(0.0, [] as Array<Float>, 1.0);
     for (var i = 0; i < places.size(); i++) {
@@ -42,9 +42,11 @@ function hintsShowOnlyInTheNextFiveHundredMetres(logger as Logger) as Boolean {
     var zooms = [0.4, 0.7, 1.3, 2.6, 3.8] as Array<Float>;
     for (var i = 0; i < zooms.size(); i++) {
         var places = hints.pick(1000.0, [] as Array<Float>, zooms[i]);
-        Test.assert(places.size() >= 2);
+        Test.assert(places.size() >= 1);
         Test.assert(places[0] > 1000);
-        Test.assert(places[places.size() - 1] > 1300 && places[places.size() - 1] <= 1500);
+        var step = 50 * Layout.SCALE * zooms[i];
+        var last = places[places.size() - 1];
+        Test.assert(last > 1499 - step && last <= 1500);
     }
     return true;
 }

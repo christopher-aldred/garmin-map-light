@@ -1,7 +1,7 @@
 import Toybox.Lang;
 
 class DirectionHints {
-    private const STEP_PIXELS = 42 * Layout.SCALE;
+    private const STEP_PIXELS = 50 * Layout.SCALE;
     private const CLEAR_PIXELS = 26 * Layout.SCALE;
     private const HALF_PIXELS = 8 * Layout.SCALE;
     private const METRES_AHEAD = 500;
