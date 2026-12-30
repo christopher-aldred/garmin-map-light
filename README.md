@@ -13,10 +13,11 @@ On the Forerunner 965 the buttons work too: up and down move through the routes 
 
 To set off at once, search for a place on the page and tap it, or tap a route already in the list, then choose walk, run, bike or, for the Forerunner 965, mountaineering. The page offers mountaineering once Map Nav has been open on that watch near the phone. Search results list the nearest places first, up to 100 km away. The route to a place begins where your phone is. Open Map Nav on the watch, on the first page or the QR code, and it loads the route, buzzes and starts recording with directions. This works for 10 minutes after you choose, and not while another walk is being recorded. The line follows the middle of the road on the map, not the pavement beside it. A new search replaces the last searched route on the watch. The search text and your position go to OpenStreetMap's search and to the FOSSGIS route planner.
 
-To open the settings on the Forerunner 965, hold UP, on the first page or during a walk. On the Venu Sq 2, tap the gear on the first page; during a walk, press back and pick **Settings**. Holding its bottom button during a walk opens them too.
+To open the settings on the Forerunner 965, hold UP on the first page, the QR code or the map. Without holding: on the first page, press DOWN past **Get route** to **Settings** and press START; during a walk, press BACK and pick **Settings**. On the Venu Sq 2, tap the gear on the first page; during a walk, press back and pick **Settings**. Holding its bottom button during a walk opens them too.
 
 - **Touch screen**: turn it off to ignore taps and swipes during a walk, such as from rain or a sleeve. Menus still need touch on the Venu Sq 2, which has only two buttons. Its top button then goes through the zoom levels and the data screens in turn.
 - **Centre me**: puts your position in the middle of the map. Otherwise it sits low, to show more of what's ahead.
+- **Compass** (Forerunner 965 only): turn it off to turn the map by GPS alone. When you stop, the map stays the way you were last going.
 - **Light mode**: a pale map and screens instead of dark ones. It uses more battery, because these screens light every pixel separately. Garmin's own menus stay dark.
 
 On Android, open the page in Chrome and tap **Install**. After that, sharing a GPX file from another app offers **Send to watch**, which opens the page and sends the file to your watch. iPhones don't support this.

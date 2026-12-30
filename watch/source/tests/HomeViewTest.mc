@@ -26,10 +26,22 @@ function buttonsReachEveryRouteThenGetRoute(logger as Logger) as Boolean {
     home.move(3);
     Test.assert(isSelected(home, "Route 4"));
     home.move(1);
-    Test.assert(home.selected() == null);
-    home.move(1);
+    Test.assert(home.selected() == null && !home.isOnSettings());
     home.move(-1);
     Test.assert(isSelected(home, "Route 4"));
+    return true;
+}
+
+(:test)
+function buttonsReachSettingsAfterGetRoute(logger as Logger) as Boolean {
+    var home = makeHome(4);
+    home.move(9);
+    Test.assert(home.selected() == null);
+    Test.assert(home.isOnSettings() == Layout.HAS_ARROW_BUTTONS);
+    home.selectAt(Layout.HOME_ACTION);
+    Test.assert(home.isOnSettings() == Layout.HAS_ARROW_BUTTONS);
+    home.move(-1);
+    Test.assert(!home.isOnSettings());
     return true;
 }
 

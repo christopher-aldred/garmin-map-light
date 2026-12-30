@@ -10,6 +10,10 @@ class SettingsDelegate extends WatchUi.Menu2InputDelegate {
         menu.addItem(new WatchUi.ToggleMenuItem(Rez.Strings.Touch, touch, Settings.TOUCH_KEY, Settings.allowsTouch(), null));
         menu.addItem(new WatchUi.ToggleMenuItem(Rez.Strings.Centre, centre, Settings.CENTRE_KEY, Settings.centresPosition(), null));
         menu.addItem(new WatchUi.ToggleMenuItem(Rez.Strings.Light, light, Settings.LIGHT_KEY, Settings.isLight(), null));
+        if (Layout.SPINS_MAP) {
+            var compass = {:enabled => Rez.Strings.On, :disabled => Rez.Strings.CompassOff};
+            menu.addItem(new WatchUi.ToggleMenuItem(Rez.Strings.Compass, compass, Settings.COMPASS_KEY, Settings.usesCompass(), null));
+        }
         WatchUi.pushView(menu, new SettingsDelegate(), WatchUi.SLIDE_LEFT);
     }
 

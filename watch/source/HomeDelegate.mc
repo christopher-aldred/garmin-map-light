@@ -4,6 +4,7 @@ import Toybox.WatchUi;
 class HomeDelegate extends WatchUi.BehaviorDelegate {
     private var _view as HomeView;
     private var _store as RouteStore;
+    private var _settingsButton as SettingsButton = new SettingsButton();
 
     static function show(store as RouteStore) as Void {
         var view = new HomeView(store);
@@ -27,11 +28,18 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
-        SettingsDelegate.show();
-        return true;
+        return _settingsButton.openSettings();
+    }
+
+    function onKeyPressed(event as KeyEvent) as Boolean {
+        _settingsButton.onPressed(event);
+        return false;
     }
 
     function onKey(event as KeyEvent) as Boolean {
+        if (_settingsButton.openIfHeld(event)) {
+            return true;
+        }
         var key = event.getKey();
         if (key == WatchUi.KEY_ENTER) {
             openSelected();
@@ -61,6 +69,8 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
         var route = _view.selected();
         if (route != null) {
             WatchUi.pushView(ChooseSportDelegate.makeMenu(route), new ChooseSportDelegate(_store, route), WatchUi.SLIDE_LEFT);
+        } else if (_view.isOnSettings()) {
+            SettingsDelegate.show();
         } else {
             showSend();
         }

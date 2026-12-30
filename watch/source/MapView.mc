@@ -35,6 +35,8 @@ class MapView extends WatchUi.View {
     private var _pixels as Float;
     private var _shown as Boolean = false;
     private var _centred as Boolean = false;
+    private var _usesCompass as Boolean = true;
+    private var _movingHeading as Float = 0.0;
     private var _course as Course = new Course();
     private var _spinning as Boolean = false;
     private var _resting as Boolean = false;
@@ -87,6 +89,9 @@ class MapView extends WatchUi.View {
     function moveTo(x as Float, y as Float, heading as Float?, speed as Float?) as Void {
         _course.update(heading, speed);
         _corners.update(_course);
+        if (_course.isMoving()) {
+            _movingHeading = _corners.heading;
+        }
         _motion.moveTo(x, y);
         if (!_spinning || !_located) {
             settle();
@@ -146,6 +151,7 @@ class MapView extends WatchUi.View {
     function onShow() as Void {
         _shown = true;
         _centred = Settings.centresPosition();
+        _usesCompass = Settings.usesCompass();
         startTimer();
     }
 
@@ -191,6 +197,9 @@ class MapView extends WatchUi.View {
     }
 
     private function findHeading() as Float {
+        if (!_usesCompass) {
+            return _movingHeading;
+        }
         var compass = needsCompass() ? Sensor.getInfo().heading : null;
         return compass != null ? compass : _corners.heading;
     }

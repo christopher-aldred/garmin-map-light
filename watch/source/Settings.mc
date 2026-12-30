@@ -5,9 +5,18 @@ module Settings {
     const TOUCH_KEY = "touch";
     const CENTRE_KEY = "centre";
     const LIGHT_KEY = "light";
+    const COMPASS_KEY = "compass";
 
     function allowsTouch() as Boolean {
-        var saved = Application.Storage.getValue(TOUCH_KEY) as Boolean?;
+        return isNotOff(TOUCH_KEY);
+    }
+
+    function usesCompass() as Boolean {
+        return isNotOff(COMPASS_KEY);
+    }
+
+    function isNotOff(key as String) as Boolean {
+        var saved = Application.Storage.getValue(key) as Boolean?;
         return saved == null || saved;
     }
 

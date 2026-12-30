@@ -3,11 +3,9 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 class MapDelegate extends WatchUi.BehaviorDelegate {
-    private const HOLD_MILLIS = 700;
-
     private var _view as MapView;
     private var _walk as Walk;
-    private var _pressedAt as Number = 0;
+    private var _settingsButton as SettingsButton = new SettingsButton();
 
     function initialize(view as MapView, walk as Walk) {
         BehaviorDelegate.initialize();
@@ -37,21 +35,19 @@ class MapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
-        _pressedAt = 0;
-        SettingsDelegate.show();
-        return true;
+        return _settingsButton.openSettings();
     }
 
     function onKeyPressed(event as KeyEvent) as Boolean {
-        _pressedAt = event.getKey() == Layout.MENU_KEY ? System.getTimer() : 0;
+        _settingsButton.onPressed(event);
         return false;
     }
 
     function onKey(event as KeyEvent) as Boolean {
-        var key = event.getKey();
-        if (key == Layout.MENU_KEY && wasHeld()) {
-            return onMenu();
+        if (_settingsButton.openIfHeld(event)) {
+            return true;
         }
+        var key = event.getKey();
         if (key == WatchUi.KEY_ENTER) {
             if (Layout.HAS_ARROW_BUTTONS || Settings.allowsTouch()) {
                 _view.zoomOrShowMap();
@@ -70,20 +66,12 @@ class MapDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    private function wasHeld() as Boolean {
-        var held = _pressedAt != 0 && System.getTimer() - _pressedAt >= HOLD_MILLIS;
-        _pressedAt = 0;
-        return held;
-    }
-
     private function askToFinish() as Void {
         var menu = new WatchUi.Menu2({:title => Rez.Strings.EndWalk});
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.KeepGoing, null, :keepGoing, null));
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.SaveAndExit, null, :save, null));
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.DiscardAndExit, null, :discard, null));
-        if (!Layout.HAS_ARROW_BUTTONS) {
-            menu.addItem(new WatchUi.MenuItem(Rez.Strings.Settings, null, :settings, null));
-        }
+        menu.addItem(new WatchUi.MenuItem(Rez.Strings.Settings, null, :settings, null));
         WatchUi.pushView(menu, new EndWalkDelegate(_walk), WatchUi.SLIDE_UP);
     }
 }

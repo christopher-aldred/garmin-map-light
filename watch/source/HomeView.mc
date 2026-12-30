@@ -67,7 +67,7 @@ class HomeView extends WatchUi.View {
     function selectAt(y as Number) as Boolean {
         var routes = _store.saved.list.size();
         if (y >= DIVIDER) {
-            select(routes);
+            select(isOnSettings() ? lastIndex() : routes);
             return true;
         }
         var row = (y - Layout.HOME_TOP) / Layout.HOME_ROW;
@@ -79,8 +79,17 @@ class HomeView extends WatchUi.View {
         return true;
     }
 
+    function isOnSettings() as Boolean {
+        return _selected > _store.saved.list.size();
+    }
+
+    private function lastIndex() as Number {
+        var routes = _store.saved.list.size();
+        return Layout.HAS_ARROW_BUTTONS ? routes + 1 : routes;
+    }
+
     private function select(index as Number) as Void {
-        var last = _store.saved.list.size();
+        var last = lastIndex();
         _selected = index < 0 ? 0 : (index > last ? last : index);
         restartIdle();
         WatchUi.requestUpdate();
@@ -97,8 +106,8 @@ class HomeView extends WatchUi.View {
 
     function onUpdate(dc as Dc) as Void {
         var routes = _store.saved.list;
-        if (_selected > routes.size()) {
-            _selected = routes.size();
+        if (_selected > lastIndex()) {
+            _selected = lastIndex();
         }
         dc.setColor(Theme.text, Theme.background);
         dc.clear();
@@ -112,7 +121,7 @@ class HomeView extends WatchUi.View {
             drawRoute(dc, top, routes[first + row], first + row == _selected);
         }
         PageDots.draw(dc, pageCount(), currentPage());
-        drawAction(dc, _selected == routes.size());
+        drawAction(dc, _selected >= routes.size());
         Gear.draw(dc);
     }
 
@@ -145,6 +154,9 @@ class HomeView extends WatchUi.View {
     }
 
     private function actionText() as String {
+        if (isOnSettings()) {
+            return "Settings";
+        }
         if (_store.isDownloading) {
             return "Getting " + _store.progress + "%";
         }
