@@ -5,8 +5,8 @@ import Toybox.Math;
 class MapPainter {
     private const BOUNDS_LENGTH = 4;
     private const ARROW_HEAD = 14 * Layout.SCALE;
-    private const HINT_LENGTH = 1.3;
-    private const HINT_WIDTH = 0.8;
+    private const HINT_LENGTH = 0.95;
+    private const HINT_WIDTH = 0.95;
     private const DASH = 7 * Layout.SCALE;
     private const DASH_STEP = 12 * Layout.SCALE;
     private const MAX_DASHES = 500;
