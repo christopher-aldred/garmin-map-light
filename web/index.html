@@ -145,6 +145,118 @@
         </div>
       </div>
     </dialog>
+    <dialog id="loading" aria-label="Making your map">
+      <div class="scene" aria-hidden="true">
+        <svg class="moon" viewBox="0 0 80 80">
+          <circle class="glow" cx="40" cy="40" r="38" />
+          <circle class="disc" cx="40" cy="40" r="24" />
+        </svg>
+        <div class="layer far">
+          <svg>
+            <pattern
+              id="hills"
+              width="480"
+              height="170"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                class="hill"
+                d="M0 170V90Q60 20 130 74T270 60T390 40T480 90V170z"
+              />
+              <path
+                class="slope"
+                d="M0 170v-40q80-50 160-16t150-14 170 30v40z"
+              />
+            </pattern>
+            <rect width="100%" height="170" fill="url(#hills)" />
+          </svg>
+        </div>
+        <div class="layer near">
+          <svg>
+            <pattern
+              id="things"
+              width="480"
+              height="120"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d="M44 118V84M98 118V92M300 118V80"
+                stroke="#7a5533"
+                stroke-width="7"
+              />
+              <circle class="leaf" cx="44" cy="62" r="28" />
+              <circle class="leaf" cx="98" cy="78" r="20" />
+              <circle class="leaf" cx="300" cy="54" r="32" />
+              <path d="M396 118V62" stroke="#7a5533" stroke-width="6" />
+              <path d="M374 60h44l12 12-12 12h-44z" fill="#ffd400" />
+              <path
+                d="M190 104v13M200 104v13M216 104v13M226 104v13"
+                stroke="#22302a"
+                stroke-width="4"
+              />
+              <g fill="#fffdf5">
+                <circle cx="190" cy="94" r="11" />
+                <circle cx="204" cy="87" r="13" />
+                <circle cx="220" cy="90" r="12" />
+                <circle cx="208" cy="98" r="12" />
+              </g>
+              <ellipse cx="180" cy="90" rx="8" ry="10" fill="#22302a" />
+              <circle cx="177" cy="88" r="2" fill="#fff" />
+            </pattern>
+            <rect width="100%" height="120" fill="url(#things)" />
+          </svg>
+        </div>
+        <div class="trail"><div class="layer dots-ahead"></div></div>
+        <div class="walked"></div>
+        <div class="walker">
+          <div class="leg"></div>
+          <div class="leg other"></div>
+          <div class="body">
+            <svg viewBox="0 0 150 130">
+              <path d="M44 4h42l6 24H38zM38 102h54l-6 24H44z" fill="#4f7d61" />
+              <rect
+                x="22"
+                y="18"
+                width="86"
+                height="94"
+                rx="24"
+                fill="#22302a"
+                stroke="#4f7d61"
+                stroke-width="3"
+              />
+              <rect x="31" y="27" width="68" height="76" rx="17" fill="#000" />
+              <g class="eyes" fill="#fff">
+                <circle cx="58" cy="56" r="6" />
+                <circle cx="84" cy="56" r="6" />
+              </g>
+              <g fill="#ff8fb3">
+                <circle cx="48" cy="69" r="5" />
+                <circle cx="92" cy="69" r="5" />
+              </g>
+              <path d="M63 69q8 9 16 0" stroke="#fff" stroke-width="4" />
+              <g class="paper">
+                <path
+                  d="M98 74l16-6 14 6 16-6v32l-16 6-14-6-16 6z"
+                  fill="#f4f1e4"
+                  stroke="#d9d3bd"
+                  stroke-width="2"
+                />
+                <path
+                  d="M104 94l10-8 10 4 12-12"
+                  stroke="#c2185b"
+                  stroke-width="4"
+                />
+              </g>
+              <path d="M84 92q8 8 18 2" stroke="#4f7d61" stroke-width="8" />
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="ground">
+        <p role="status"></p>
+        <p>Busy cities take longest. Keep this page open.</p>
+      </div>
+    </dialog>
     <dialog id="welcome" aria-label="How it works">
       <div aria-live="polite">
         <article>

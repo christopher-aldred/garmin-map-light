@@ -1,6 +1,7 @@
 import type { LayerGroup, Map as LeafletMap, Polyline } from "leaflet";
 import { lineLength, type LatLon } from "../lib/route-pack.js";
 import { snapToPaths } from "../lib/snap.js";
+import { nextPaint } from "./loading.js";
 import { cachedMap } from "./osm.js";
 
 type Leaflet = typeof import("leaflet");
@@ -59,11 +60,6 @@ function savedPlace(): Place {
   const saved = localStorage.getItem(PLACE_KEY);
   return saved ? JSON.parse(saved) : FIRST_PLACE;
 }
-
-const nextPaint = () =>
-  new Promise<void>((resolve) =>
-    requestAnimationFrame(() => setTimeout(resolve)),
-  );
 
 class Drawing {
   private strokes: LatLon[][] = [];

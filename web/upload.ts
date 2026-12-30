@@ -4,6 +4,7 @@ import { metresClimbed } from "../lib/heights.js";
 import { loadHeights, loadRelief } from "./terrain.js";
 import { clearDrawing, drawRoute } from "./draw.js";
 import { askWhatToDo, findMe, planRoute, searchPlaces } from "./journey.js";
+import { showStep, whileLoading } from "./loading.js";
 import { setUpWelcome } from "./welcome.js";
 import type { Place } from "../lib/journey.js";
 import {
@@ -100,9 +101,9 @@ async function startOnWatch(id: string, name: string, sport: Sport) {
 }
 
 async function goTo({ name, at }: Place, here: LatLon, sport: Sport) {
-  say("Finding the way…");
+  await showStep("Finding the way…");
   const points = await planRoute(here, at, sport);
-  const id = await send(name, points, true);
+  const { id } = await send(name, points, true);
   foundList.replaceChildren();
   goForm.reset();
   await startOnWatch(id, name, sport);
@@ -114,7 +115,7 @@ function placeItem(place: Place, here: LatLon) {
   button.addEventListener("click", async () => {
     const choice = await askWhatToDo(name, detail, false);
     if (choice && choice !== "remove")
-      await showWork(button, () => goTo(place, here, choice));
+      await load(() => goTo(place, here, choice));
   });
   return item;
 }
@@ -173,11 +174,12 @@ async function showRoutes() {
 }
 
 async function send(name: string, points: LatLon[], live = false) {
-  say("Getting the map…");
+  await showStep("Getting the map…");
   const [elements, heights] = await Promise.all([
     cachedMap(points, MARGIN),
     loadHeights(points),
   ]);
+  await showStep("Drawing your map…");
   const line = live ? moveToRoads(points, elements) : points;
   const pack = makeRoutePack(
     name.slice(0, 40) || "Route",
@@ -186,7 +188,7 @@ async function send(name: string, points: LatLon[], live = false) {
     heights,
   );
   const relief = await loadRelief(line, elements);
-  say("Sending…");
+  await showStep("Sending…");
   const response = await fetch(`/api/routes/${code}${live ? "?live" : ""}`, {
     method: "POST",
     body: JSON.stringify({ ...pack, relief }),
@@ -198,26 +200,33 @@ async function send(name: string, points: LatLon[], live = false) {
   const climb = heights.length
     ? ` and ${metresClimbed(heights)} m of climbing.`
     : ". The heights didn't load, so it has no elevation profile.";
-  say(
-    `${pack.name} is ready, with ${turns} ${turns === 1 ? "turn" : "turns"}${climb} Open Map Nav on your watch and it loads by itself.`,
-  );
-  return id as string;
+  const ready = `${pack.name} is ready, with ${turns} ${turns === 1 ? "turn" : "turns"}${climb} Open Map Nav on your watch and it loads by itself.`;
+  return { id: String(id), ready };
 }
 
-async function showWork(
-  button: HTMLButtonElement | HTMLInputElement,
-  work: () => Promise<void>,
-) {
+const sayWhatFailed = (error: unknown) =>
+  say(error instanceof Error ? error.message : "Something went wrong.");
+
+async function showWork(button: HTMLButtonElement, work: () => Promise<void>) {
   const status = find("#status");
   button.disabled = true;
   status.ariaBusy = "true";
   try {
     await work();
   } catch (error) {
-    say(error instanceof Error ? error.message : "Something went wrong.");
+    sayWhatFailed(error);
   } finally {
     status.ariaBusy = "false";
     button.disabled = false;
+  }
+}
+
+async function load(work: () => Promise<void>) {
+  say("");
+  try {
+    await whileLoading(work);
+  } catch (error) {
+    sayWhatFailed(error);
   }
 }
 
@@ -239,10 +248,10 @@ async function draw() {
 }
 
 async function sendFile(file: File) {
-  say("Reading the route…");
+  await showStep("Reading the route…");
   const xml = await file.text();
   const name = routeName(xml) ?? file.name.replace(/\.gpx$/i, "");
-  await send(name, readGpx(xml));
+  say((await send(name, readGpx(xml))).ready);
 }
 
 function findWatch() {
@@ -268,7 +277,7 @@ async function takeSharedFile() {
   await cache.delete("/shared-route");
   const name = decodeURIComponent(saved.headers.get("X-File-Name") ?? "");
   const file = new File([await saved.blob()], name || "route.gpx");
-  await showWork(fileInput, () => sendFile(file));
+  await load(() => sendFile(file));
 }
 
 function refresh() {
@@ -322,13 +331,13 @@ goForm.addEventListener("submit", (event) => {
 
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
-  if (file) await showWork(fileInput, () => sendFile(file));
+  if (file) await load(() => sendFile(file));
   fileInput.value = "";
 });
 
 drawnForm.addEventListener("submit", () => {
-  void showWork(drawButton, async () => {
-    await send(nameInput.value.trim(), drawn);
+  void load(async () => {
+    say((await send(nameInput.value.trim(), drawn)).ready);
     clearDrawing();
     drawnForm.reset();
   });
