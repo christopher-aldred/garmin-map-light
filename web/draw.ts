@@ -276,7 +276,7 @@ async function startDrawing(): Promise<Drawing> {
 export const clearDrawing = () => current?.clear();
 
 export async function drawRoute(): Promise<LatLon[] | null> {
-  const dialog = document.querySelector("dialog");
+  const dialog = document.querySelector<HTMLDialogElement>("#drawing");
   if (!dialog) return null;
   dialog.returnValue = "";
   dialog.showModal();

@@ -104,7 +104,7 @@ li button {
 button:disabled {
   opacity: 0.5;
 }
-dialog {
+#drawing {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
@@ -113,7 +113,7 @@ dialog {
   padding: 0;
   border: 0;
 }
-dialog[open] {
+#drawing[open] {
   display: flex;
   flex-direction: column;
 }
@@ -173,4 +173,331 @@ dialog[open] {
   color: #fff;
   background: #1f6b3a;
   border-color: #1f6b3a;
+}
+#how {
+  display: block;
+  margin-bottom: 1.25rem;
+  padding: 0.5rem 0.8rem;
+}
+#welcome {
+  box-sizing: border-box;
+  width: calc(100% - 2rem);
+  max-width: 22rem;
+  padding: 0 0 1.25rem;
+  overflow: hidden auto;
+  border: 0;
+  border-radius: 20px;
+}
+#welcome::backdrop {
+  background: #0b1a10b3;
+}
+#welcome[open] {
+  animation: arrive 0.45s cubic-bezier(0.3, 1.5, 0.6, 1);
+}
+#welcome h2 {
+  margin: 1.25rem 1.25rem 0;
+  font-size: 1.35rem;
+}
+#welcome p {
+  min-height: 6em;
+  margin: 0.4rem 1.25rem 0;
+}
+#welcome .row {
+  margin: 1rem 1.25rem 0;
+}
+.dots {
+  display: flex;
+  margin-top: 0.75rem;
+  gap: 0.5rem;
+  justify-content: center;
+}
+.dots i {
+  width: 8px;
+  height: 8px;
+  background: #8a8a8a80;
+  border-radius: 4px;
+  transition: width 0.25s;
+}
+.dots .on {
+  width: 24px;
+  background: #1f6b3a;
+}
+#welcome svg {
+  display: block;
+  width: 100%;
+  background: #d8ebd3;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#welcome text {
+  font-size: 22px;
+  font-weight: 700;
+  fill: #000;
+}
+.eyes,
+.sway,
+.catch,
+.buzz,
+.sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sway {
+  transform-origin: bottom;
+  animation: sway 3s ease-in-out infinite alternate;
+}
+.eyes {
+  animation: blink 3.6s infinite;
+}
+.bob {
+  animation: bob 1.4s ease-in-out infinite alternate;
+}
+.late {
+  animation-delay: -1.3s;
+}
+.trace {
+  stroke-dasharray: 1 2;
+  animation: trace 4.5s linear infinite;
+}
+.pencil {
+  transform: translate(186px, 62px);
+  animation: pencil 4.5s linear infinite;
+}
+.parcel {
+  transform: translate(164px, 53px);
+  animation: parcel 3s infinite;
+}
+.catch {
+  animation: catch 3s infinite;
+}
+.sparkle {
+  animation: sparkle 3s infinite;
+}
+.walk {
+  animation: walk 7s linear infinite;
+}
+.turn {
+  transform-origin: 160px 130px;
+  animation: turn 7s ease-in-out infinite;
+}
+.buzz {
+  animation: buzz 7s linear infinite;
+}
+.waves {
+  opacity: 0;
+  animation: waves 7s linear infinite;
+}
+.first {
+  animation: first 7s step-end infinite;
+}
+.second {
+  opacity: 0;
+  animation: second 7s step-end infinite;
+}
+.snore {
+  animation: snore 2.6s ease-out infinite;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.9);
+  }
+}
+@keyframes sway {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: none;
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes bob {
+  to {
+    transform: translateY(-6px);
+  }
+}
+@keyframes trace {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  70%,
+  92% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes pencil {
+  0%,
+  100% {
+    transform: translate(134px, 160px);
+  }
+  14.9% {
+    transform: translate(134px, 128px);
+  }
+  27.1% {
+    transform: translate(160px, 128px);
+  }
+  47.6% {
+    transform: translate(160px, 84px);
+  }
+  59.7% {
+    transform: translate(186px, 84px);
+  }
+  70% {
+    transform: translate(186px, 62px);
+  }
+  78% {
+    transform: translate(193px, 54px);
+  }
+  92% {
+    transform: translate(186px, 62px);
+  }
+}
+@keyframes parcel {
+  0% {
+    transform: translate(73px, 110px) scale(0);
+  }
+  15% {
+    transform: translate(112px, 84px) scale(1) rotate(-12deg);
+  }
+  35% {
+    transform: translate(164px, 50px) scale(1.1);
+  }
+  55% {
+    transform: translate(216px, 84px) scale(1) rotate(12deg);
+  }
+  65%,
+  100% {
+    transform: translate(248px, 110px) scale(0);
+  }
+}
+@keyframes catch {
+  0%,
+  58%,
+  100% {
+    transform: none;
+  }
+  66% {
+    transform: scale(1.12, 0.9);
+  }
+  74% {
+    transform: translateY(-12px) scale(0.95, 1.06);
+  }
+  84% {
+    transform: scale(1.04, 0.97);
+  }
+}
+@keyframes sparkle {
+  0%,
+  62% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  72% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+@keyframes walk {
+  0% {
+    transform: none;
+  }
+  40%,
+  50% {
+    transform: translate(0, 70px);
+  }
+  95%,
+  100% {
+    transform: translate(-90px, 70px);
+  }
+}
+@keyframes turn {
+  0%,
+  40% {
+    transform: none;
+  }
+  50%,
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+@keyframes buzz {
+  0%,
+  16%,
+  30%,
+  100% {
+    transform: none;
+  }
+  18%,
+  22%,
+  26% {
+    transform: rotate(-3deg);
+  }
+  20%,
+  24%,
+  28% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes waves {
+  0%,
+  15%,
+  32%,
+  100% {
+    opacity: 0;
+  }
+  18%,
+  28% {
+    opacity: 1;
+  }
+}
+@keyframes first {
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes second {
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes snore {
+  from {
+    opacity: 0;
+    transform: translate(-6px, 10px);
+  }
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(6px, -14px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #welcome,
+  #welcome * {
+    animation: none !important;
+  }
 }

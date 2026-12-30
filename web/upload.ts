@@ -2,6 +2,7 @@ import { cachedMap } from "./osm.js";
 import { metresClimbed } from "../lib/heights.js";
 import { loadHeights } from "./terrain.js";
 import { clearDrawing, drawRoute } from "./draw.js";
+import { setUpWelcome } from "./welcome.js";
 import {
   lineLength,
   makeRoutePack,
@@ -191,6 +192,7 @@ window.addEventListener("hashchange", findWatch);
 void navigator.serviceWorker?.register("/sw.js");
 findWatch();
 void takeSharedFile();
+setUpWelcome(find<HTMLDialogElement>("#welcome"), find("#how"));
 
 drawButton.addEventListener("click", draw);
 find("#edit").addEventListener("click", draw);

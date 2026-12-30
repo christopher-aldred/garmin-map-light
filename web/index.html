@@ -55,6 +55,7 @@
         <button type="button">Install</button>
       </aside>
       <footer>
+        <button id="how" class="plain" type="button">How it works</button>
         Map data ©
         <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>,
         heights from
@@ -64,7 +65,7 @@
         >
       </footer>
     </main>
-    <dialog aria-label="Draw a route">
+    <dialog id="drawing" aria-label="Draw a route">
       <div id="map"></div>
       <div id="tools">
         <p id="advice" role="status"></p>
@@ -78,6 +79,282 @@
           <button id="cancel" class="plain" type="button">Cancel</button>
           <button id="use" type="button">Use route</button>
         </div>
+      </div>
+    </dialog>
+    <dialog id="welcome" aria-label="How it works">
+      <div aria-live="polite">
+        <article>
+          <svg viewBox="0 0 320 200" aria-hidden="true">
+            <g class="sway">
+              <path d="M60 150v8" stroke="#7a5533" stroke-width="3" />
+              <circle cx="60" cy="145" r="8" fill="#5da05f" />
+              <path d="M82 164v8" stroke="#7a5533" stroke-width="3" />
+              <circle cx="82" cy="159" r="8" fill="#5da05f" />
+            </g>
+            <g class="sway late">
+              <path d="M250 60v8" stroke="#7a5533" stroke-width="3" />
+              <circle cx="250" cy="55" r="8" fill="#5da05f" />
+              <path d="M268 160v8" stroke="#7a5533" stroke-width="3" />
+              <circle cx="268" cy="155" r="8" fill="#5da05f" />
+            </g>
+            <rect
+              x="106"
+              y="10"
+              width="108"
+              height="180"
+              rx="18"
+              fill="#22302a"
+            />
+            <rect
+              x="114"
+              y="20"
+              width="92"
+              height="160"
+              rx="11"
+              fill="#f4f1e4"
+            />
+            <path
+              d="M114 128h46V84h46M134 180v-52M186 20v160M160 84V20"
+              stroke="#d9d3bd"
+              stroke-width="7"
+            />
+            <path d="M170 140q14-10 26 2t-4 20-24-6 2-16" fill="#9ccbe6" />
+            <path d="M145 50v8" stroke="#7a5533" stroke-width="3" />
+            <circle cx="145" cy="45" r="8" fill="#5da05f" />
+            <path d="M128 104v8" stroke="#7a5533" stroke-width="3" />
+            <circle cx="128" cy="99" r="8" fill="#5da05f" />
+            <path
+              class="trace"
+              d="M134 160v-32h26V84h26V62"
+              pathLength="1"
+              stroke="#c2185b"
+              stroke-width="6"
+            />
+            <circle
+              cx="134"
+              cy="160"
+              r="6"
+              fill="#1f6b3a"
+              stroke="#fff"
+              stroke-width="2"
+            />
+            <g class="pencil">
+              <path d="M0 0l5-15 11 7z" fill="#f6d7a8" />
+              <path d="M0 0l2-6 4 3z" fill="#22302a" />
+              <path d="M5-15l20-31 11 7-20 31z" fill="#ffd400" />
+              <path d="M25-46l3-5q6-3 11 7l-3 5z" fill="#ff8fb3" />
+              <g fill="#22302a">
+                <circle cx="17" cy="-30" r="2" />
+                <circle cx="25" cy="-25" r="2" />
+              </g>
+              <path d="M17-23q1 4 5 3" stroke="#22302a" stroke-width="2" />
+            </g>
+          </svg>
+          <h2>Pick your route</h2>
+          <p>Choose a GPX file, or draw along the paths with your finger.</p>
+        </article>
+        <article hidden>
+          <svg viewBox="0 0 320 200" aria-hidden="true">
+            <g class="bob">
+              <rect
+                x="34"
+                y="46"
+                width="78"
+                height="130"
+                rx="15"
+                fill="#22302a"
+              />
+              <rect
+                x="41"
+                y="55"
+                width="64"
+                height="112"
+                rx="9"
+                fill="#1f6b3a"
+              />
+              <g class="eyes" fill="#fff">
+                <circle cx="64" cy="104" r="4" />
+                <circle cx="82" cy="104" r="4" />
+              </g>
+              <g fill="#ff8fb3">
+                <circle cx="58" cy="113" r="3" />
+                <circle cx="88" cy="113" r="3" />
+              </g>
+              <path d="M67 112q6 7 12 0" stroke="#fff" stroke-width="3" />
+            </g>
+            <path
+              d="M118 84q46-62 92 0"
+              stroke="#1f6b3a"
+              stroke-width="4"
+              stroke-dasharray="1 10"
+            />
+            <g class="catch">
+              <path
+                d="M229 40h38l5 30h-48zM224 146h48l-5 30h-38z"
+                fill="#4f7d61"
+              />
+              <rect
+                x="212"
+                y="62"
+                width="72"
+                height="92"
+                rx="18"
+                fill="#22302a"
+              />
+              <rect x="219" y="69" width="58" height="78" rx="12" fill="#000" />
+              <g class="eyes" fill="#fff">
+                <circle cx="239" cy="102" r="4" />
+                <circle cx="257" cy="102" r="4" />
+              </g>
+              <g fill="#ff8fb3">
+                <circle cx="233" cy="111" r="3" />
+                <circle cx="263" cy="111" r="3" />
+              </g>
+              <path d="M242 110q6 7 12 0" stroke="#fff" stroke-width="3" />
+            </g>
+            <g class="sparkle" stroke="#ffb300" stroke-width="5">
+              <path d="M203 56l-9-9M293 56l9-9M248 30V18" />
+            </g>
+            <g class="parcel">
+              <rect
+                x="-19"
+                y="-19"
+                width="38"
+                height="38"
+                rx="8"
+                fill="#f4f1e4"
+                stroke="#fff"
+                stroke-width="3"
+              />
+              <path d="M-17 6h14V-9h20" stroke="#d9d3bd" stroke-width="5" />
+              <circle cx="-9" cy="-8" r="5" fill="#5da05f" />
+              <path d="M-10 13V4H5v-14" stroke="#c2185b" stroke-width="4" />
+            </g>
+          </svg>
+          <h2>Save it to your watch</h2>
+          <p>
+            Your phone passes the route to your watch, along with a map of the
+            area around it. Both stay saved on the watch.
+          </p>
+        </article>
+        <article hidden>
+          <svg viewBox="0 0 320 200" aria-hidden="true">
+            <clipPath id="face">
+              <rect x="107" y="37" width="106" height="126" rx="18" />
+            </clipPath>
+            <g class="buzz">
+              <path
+                d="M127-6h66l8 38h-82zM119 168h82l-8 38h-66z"
+                fill="#4f7d61"
+              />
+              <rect
+                x="98"
+                y="28"
+                width="124"
+                height="144"
+                rx="26"
+                fill="#22302a"
+              />
+              <g clip-path="url(#face)">
+                <rect x="107" y="37" width="106" height="126" fill="#000" />
+                <g class="turn">
+                  <g class="walk">
+                    <path
+                      d="M60 60h100M160 60v-70M160 60h220M290 60v90M290 60v-80"
+                      stroke="#c9c9c9"
+                      stroke-width="7"
+                    />
+                    <path
+                      d="M110 128q18-12 32 0t-6 26-30-4 4-22"
+                      fill="#17497c"
+                    />
+                    <g fill="#1c5230">
+                      <circle cx="196" cy="104" r="13" />
+                      <circle cx="214" cy="116" r="10" />
+                      <circle cx="236" cy="28" r="13" />
+                    </g>
+                    <path
+                      d="M160 200V60h130v-80"
+                      stroke="#ffd400"
+                      stroke-width="8"
+                    />
+                  </g>
+                </g>
+                <path
+                  d="M160 116l10 24-10-6-10 6z"
+                  fill="#fff"
+                  stroke="#000"
+                  stroke-width="2"
+                />
+                <rect x="107" y="37" width="106" height="34" fill="#ffd400" />
+                <g class="first">
+                  <path
+                    d="M122 63v-8q0-4 4-4h12m-6-7l7 7-7 7"
+                    stroke="#000"
+                    stroke-width="5"
+                  />
+                  <text x="150" y="61">50 m</text>
+                </g>
+                <g class="second">
+                  <path
+                    d="M138 63v-8q0-4-4-4h-12m6-7l-7 7 7 7"
+                    stroke="#000"
+                    stroke-width="5"
+                  />
+                  <text x="150" y="61">90 m</text>
+                </g>
+              </g>
+            </g>
+            <g class="waves" stroke="#ffb300" stroke-width="5">
+              <path
+                d="M86 82q-8 18 0 36M72 74q-12 26 0 52M234 82q8 18 0 36M248 74q12 26 0 52"
+              />
+            </g>
+            <g class="bob">
+              <rect
+                x="262"
+                y="124"
+                width="40"
+                height="66"
+                rx="9"
+                fill="#22302a"
+              />
+              <rect
+                x="266"
+                y="129"
+                width="32"
+                height="56"
+                rx="5"
+                fill="#1f6b3a"
+              />
+              <path
+                d="M271 153q3 4 6 0M287 153q3 4 6 0M279 163h6"
+                stroke="#fff"
+                stroke-width="2.5"
+              />
+            </g>
+            <g class="snore">
+              <path
+                d="M292 112h10l-10 11h10"
+                stroke="#1f6b3a"
+                stroke-width="3.5"
+              />
+            </g>
+            <g class="snore late">
+              <path d="M276 104h7l-7 8h7" stroke="#1f6b3a" stroke-width="3" />
+            </g>
+          </svg>
+          <h2>Follow it turn by turn</h2>
+          <p>
+            Your watch shows the way and buzzes before each turn. Your phone can
+            stay asleep: it all works without signal.
+          </p>
+        </article>
+      </div>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="row">
+        <button class="plain" type="button">Skip</button>
+        <button type="button" autofocus>Next</button>
       </div>
     </dialog>
   </body>
