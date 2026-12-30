@@ -46,13 +46,6 @@ class RouteStore {
         site = WatchUi.loadResource(Rez.Strings.Site) as String;
     }
 
-    function remove(route as SavedRoute) as Void {
-        var id = route["id"] as String;
-        saved.remove(id);
-        saved.decline(id);
-        isFull = false;
-    }
-
     function startPolling(screen as RouteScreen) as Void {
         _screen = screen;
         _timer.stop();
@@ -252,7 +245,7 @@ class RouteStore {
         if (status == Communications.BLE_CONNECTION_UNAVAILABLE) {
             show("Connect your phone");
         } else if (status == WATCH_FULL) {
-            show("Full: remove a route");
+            show("Full: remove on site");
         } else if (status < 0 && status >= Communications.BLE_REQUEST_CANCELLED) {
             show("Lost phone, retrying");
         } else {

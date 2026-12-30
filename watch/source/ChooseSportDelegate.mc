@@ -7,7 +7,7 @@ class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
     private var _store as RouteStore;
     private var _route as SavedRoute;
 
-    static function makeMenu(route as SavedRoute) as Menu2 {
+    static function makeMenu() as Menu2 {
         var sports = [Activity.SPORT_WALKING, Activity.SPORT_RUNNING, Activity.SPORT_CYCLING] as Array<Activity.Sport>;
         var names = [Rez.Strings.Walk, Rez.Strings.Run, Rez.Strings.Bike] as Array<ResourceId>;
         if (Layout.MOUNTAINEERS) {
@@ -22,7 +22,6 @@ class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
                 menu.setFocus(i);
             }
         }
-        menu.addItem(new WatchUi.MenuItem(Rez.Strings.RemoveRoute, route["name"] as String, :remove, null));
         return menu;
     }
 
@@ -33,10 +32,6 @@ class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
     }
 
     function onSelect(item as MenuItem) as Void {
-        if (item.getId() == :remove) {
-            WatchUi.switchToView(RemoveRouteDelegate.makeMenu(_route), new RemoveRouteDelegate(_store, _route), WatchUi.SLIDE_LEFT);
-            return;
-        }
         if (!WalkStarter.start(_store, _route, item.getId() as Activity.Sport)) {
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
         }

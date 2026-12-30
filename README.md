@@ -6,8 +6,8 @@ An offline map with turn-by-turn directions for the Garmin Venu Sq 2 and Forerun
 
 1. On the watch, open Map Nav and tap **Get route**. It shows a QR code.
 2. Scan it with your phone's camera. The page opens for your watch and remembers it, so next time you can go straight to https://approach-live.up.railway.app. Search for a place, tap **Draw a route**, or tap **Open a GPX file**, which sends the file at once.
-3. Keep the QR code or the list of routes open, with your phone nearby, online and running Garmin Connect. The watch checks every 10 seconds and loads new routes by itself. They join the routes already on the watch. A route you removed on the watch, or that didn't fit, stays on the page: to load it, tap the QR code, and if there are several, pick one.
-4. Tap a route and choose how to record it. From here the phone isn't needed. **Remove route** is in the same menu.
+3. Keep the QR code or the list of routes open, with your phone nearby, online and running Garmin Connect. The watch checks every 10 seconds and loads new routes by itself. They join the routes already on the watch. A route that didn't fit stays on the page: remove another there first, then to load it, tap the QR code, and if there are several, pick one.
+4. Tap a route and choose how to record it. From here the phone isn't needed.
 
 On the Forerunner 965 the buttons work too: up and down move through the routes and **Get route**, and START picks. On the map, up and down change screen and START zooms.
 
@@ -22,7 +22,7 @@ To open the settings on the Forerunner 965, hold UP on the first page, the QR co
 
 On Android, open the page in Chrome and tap **Install**. After that, sharing a GPX file from another app offers **Send to watch**, which opens the page and sends the file to your watch. iPhones don't support this.
 
-The page lists the routes sent to your watch, up to 10, with the shape of each, and shows which are on it. Tap one to start or remove it. When Map Nav opens with the phone nearby, the watch tells the site which routes it has and deletes any you removed on the page. Until the watch confirms, the page says the route is still leaving. A route removed on the watch stays on the page, so you can load it again.
+The page lists the routes sent to your watch, up to 10, with the shape of each, and shows which are on it. Tap one to start or remove it. When Map Nav opens with the phone nearby, the watch tells the site which routes it has and deletes any you removed on the page. Until the watch confirms, the page says the route is still leaving.
 
 To draw, move the map to your start, tap **Draw**, and trace the route with one finger. Each line snaps to the roads and paths under it, or stays as drawn where there are none. Two fingers zoom. Lift and draw again to carry on from the end.
 
@@ -42,7 +42,7 @@ Garmin's incident detection doesn't work while any Connect IQ app, including thi
 ## Limits
 
 - The phone link refuses large responses (error -402), so the watch fetches a route in parts of about 4 KB.
-- The watch keeps as many routes as fit. Garmin's device files list 10 MB of app storage for these watches; a route with its map takes 3 to 30 KB. If it fills up, the app asks you to remove one.
+- The watch keeps as many routes as fit. Garmin's device files list 10 MB of app storage for these watches; a route with its map takes 3 to 30 KB. If it fills up, the app asks you to remove one on the page.
 - Garmin allows 32 KB per saved value and 240,000 instructions per screen update. Long routes get a simpler map with less around them; very long ones have to be split.
 - The page loads the map in squares of about 2 km along the route, up to 48 of them.
 - The page uses OpenStreetMap's main API and map tiles, which suit personal use. Use another map source before giving this to many people.
