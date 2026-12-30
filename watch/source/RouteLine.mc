@@ -38,4 +38,18 @@ class RouteLine {
         }
         return low * 2;
     }
+
+    function pointAt(along as Float) as Array<Float> {
+        var end = findSegment(along);
+        var length = lengthOf(end);
+        var share = length > 0 ? (along - startOf(end)) / length : 0.0;
+        if (share < 0) {
+            share = 0.0;
+        } else if (share > 1) {
+            share = 1.0;
+        }
+        var x = points[end - 2] + share * (points[end] - points[end - 2]);
+        var y = points[end - 1] + share * (points[end + 1] - points[end - 1]);
+        return [x.toFloat(), y.toFloat()] as Array<Float>;
+    }
 }

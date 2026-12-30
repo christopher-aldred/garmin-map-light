@@ -7,14 +7,16 @@ class Course {
     private const STEADY_FIXES = 3;
 
     var heading as Float = 0.0;
+    var speed as Float = 0.0;
     private var _fixesSameWay as Number = 0;
 
-    function update(nextHeading as Float?, speed as Float?) as Void {
+    function update(nextHeading as Float?, nextSpeed as Float?) as Void {
         if (nextHeading == null) {
             lose();
             return;
         }
-        if (speed == null || speed <= WALKING_SPEED) {
+        speed = nextSpeed != null ? nextSpeed : 0.0;
+        if (speed <= WALKING_SPEED) {
             lose();
         } else {
             _fixesSameWay = isSameWay(nextHeading) ? _fixesSameWay + 1 : 1;
@@ -24,6 +26,10 @@ class Course {
 
     function lose() as Void {
         _fixesSameWay = 0;
+    }
+
+    function isMoving() as Boolean {
+        return _fixesSameWay > 0;
     }
 
     function isSteady() as Boolean {

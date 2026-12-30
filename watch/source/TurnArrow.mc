@@ -35,26 +35,13 @@ class TurnArrow {
         var part = [] as Array<Float>;
         var end = _line.findSegment(from);
         var last = _line.findSegment(to);
-        addPoint(part, end, from);
+        part.addAll(_line.pointAt(from));
         while (end < last) {
             part.add(_line.points[end].toFloat());
             part.add(_line.points[end + 1].toFloat());
             end += 2;
         }
-        addPoint(part, last, to);
+        part.addAll(_line.pointAt(to));
         return part;
-    }
-
-    private function addPoint(part as Array<Float>, end as Number, along as Float) as Void {
-        var length = _line.lengthOf(end);
-        var share = length > 0 ? (along - _line.startOf(end)) / length : 0.0;
-        if (share < 0) {
-            share = 0.0;
-        } else if (share > 1) {
-            share = 1.0;
-        }
-        var points = _line.points;
-        part.add((points[end - 2] + share * (points[end] - points[end - 2])).toFloat());
-        part.add((points[end - 1] + share * (points[end + 1] - points[end - 1])).toFloat());
     }
 }

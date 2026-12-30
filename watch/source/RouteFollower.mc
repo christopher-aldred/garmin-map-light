@@ -7,6 +7,7 @@ enum RouteEvent {
     EVENT_TURN_NOW,
     EVENT_OFF_ROUTE,
     EVENT_BACK_ON_ROUTE,
+    EVENT_WRONG_WAY,
     EVENT_ARRIVED
 }
 
@@ -31,6 +32,9 @@ class RouteFollower {
     private const FAR_FIXES = 4;
     private const LOOK_BACK = 50;
     private const LOOK_AHEAD = 100;
+    private const WRONG_WAY_METRES = 25.0;
+    private const RIGHT_WAY_METRES = 10.0;
+    private const JUMP_METRES = 30;
     private const TURN_FIELDS = 3;
     private const BACKWARD_COST = 0.5;
     private const FORWARD_COST = 0.1;
@@ -39,6 +43,7 @@ class RouteFollower {
     var joined as Boolean = false;
     var onRoute as Boolean = false;
     var arrived as Boolean = false;
+    var wrongWay as Boolean = false;
     var match as RouteMatch = new RouteMatch();
     var turnIndex as Number = 0;
 
@@ -46,6 +51,7 @@ class RouteFollower {
     private var _furthest as Float = 0.0;
     private var _nearest as RouteMatch = new RouteMatch();
     private var _likeliest as RouteMatch = new RouteMatch();
+    private var _backMetres as Float = 0.0;
     private var _strayFixes as Number = 0;
     private var _farFixes as Number = FAR_FIXES;
     private var _soonAlerted as Number = -1;
@@ -97,6 +103,7 @@ class RouteFollower {
             _strayFixes += 1;
             if (_strayFixes >= OFF_FIXES) {
                 onRoute = false;
+                forgetWrongWay();
                 search(x, y, 2, line.length, 2);
                 match = _nearest;
                 return EVENT_OFF_ROUTE;
@@ -104,11 +111,39 @@ class RouteFollower {
             return EVENT_NONE;
         }
         _strayFixes = 0;
+        var turnedRound = noticeWrongWay(near.along - match.along);
         match = near;
         if (match.along > _furthest) {
             _furthest = match.along;
         }
-        return checkProgress();
+        var event = checkProgress();
+        if (arrived) {
+            forgetWrongWay();
+            return event;
+        }
+        if (turnedRound) {
+            return wrongWay ? EVENT_WRONG_WAY : (event == EVENT_NONE ? EVENT_BACK_ON_ROUTE : event);
+        }
+        return event;
+    }
+
+    private function noticeWrongWay(progress as Float) as Boolean {
+        if (progress.abs() > JUMP_METRES) {
+            return false;
+        }
+        var back = _backMetres - progress;
+        if (back < 0) {
+            back = 0.0;
+        }
+        _backMetres = back > WRONG_WAY_METRES ? WRONG_WAY_METRES : back;
+        var before = wrongWay;
+        wrongWay = _backMetres >= (before ? RIGHT_WAY_METRES : WRONG_WAY_METRES);
+        return wrongWay != before;
+    }
+
+    private function forgetWrongWay() as Void {
+        wrongWay = false;
+        _backMetres = 0.0;
     }
 
     private function rejoin(x as Float, y as Float) as RouteEvent {
@@ -139,7 +174,7 @@ class RouteFollower {
             return EVENT_ARRIVED;
         }
         turnIndex = findNextTurn();
-        if (!hasTurn()) {
+        if (!hasTurn() || wrongWay) {
             return EVENT_NONE;
         }
         if (metresToTurn() <= NOW_METRES && _nowAlerted < turnIndex) {

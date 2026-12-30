@@ -79,3 +79,54 @@ function searchesTheWholeRouteEveryFifthFixWhenFarAway(logger as Logger) as Bool
     Test.assertEqual(follower.match.off, 400.0);
     return true;
 }
+
+(:test)
+function warnsOnceWhenGoingTheWrongWay(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 500] as Line, [150, 1, 0, 400, 1, 0] as Line);
+    var events = [] as Array<RouteEvent>;
+    follower.update(2.0, 220.0);
+    for (var y = 220; y > 198; y -= 2) {
+        addEvent(events, follower.update(2.0, y.toFloat()));
+    }
+    Test.assertEqual(events.size(), 0);
+    for (var y = 198; y > 100; y -= 2) {
+        addEvent(events, follower.update(2.0, y.toFloat()));
+    }
+    Test.assertEqual(events.size(), 1);
+    Test.assertEqual(events[0], EVENT_WRONG_WAY);
+    Test.assert(follower.wrongWay);
+    for (var y = 100; y < 130; y += 2) {
+        addEvent(events, follower.update(2.0, y.toFloat()));
+    }
+    Test.assert(!follower.wrongWay);
+    Test.assertEqual(events.size(), 2);
+    return true;
+}
+
+(:test)
+function doesNotWarnWhenStandingStillOrTurningBackAtTheFarEnd(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 500, 5, 500, 5, 0] as Line, [] as Line);
+    for (var i = 0; i < 100; i++) {
+        Test.assertEqual(follower.update(0.0, 200.0 + (i * 7) % 15), EVENT_NONE);
+    }
+    for (var y = 200; y <= 480; y += 2) {
+        Test.assertEqual(follower.update(1.0, y.toFloat()), EVENT_NONE);
+    }
+    for (var y = 480; y >= 100; y -= 2) {
+        Test.assertEqual(follower.update(3.0, y.toFloat()), EVENT_NONE);
+    }
+    return true;
+}
+
+(:test)
+function doesNotWarnAfterArriving(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 200] as Line, [] as Line);
+    for (var y = 150; y <= 200; y += 5) {
+        follower.update(0.0, y.toFloat());
+    }
+    Test.assert(follower.arrived);
+    for (var y = 200; y >= 50; y -= 5) {
+        Test.assertEqual(follower.update(0.0, y.toFloat()), EVENT_NONE);
+    }
+    return true;
+}

@@ -18,11 +18,14 @@ class MapView extends WatchUi.View {
     private const TURN_COLOUR = 0xFFD400;
     private const OFF_ROUTE_COLOUR = 0xD9431A;
     private const TURN_ICON = [-19, 24, -19, -4, -17, -10, -11, -12, 6, -12, 6, -24, 28, -7, 6, 10, 6, -2, -9, -2, -9, 24] as Array<Number>;
+    private const BACK_ICON = [24, 24, 24, -6, 20, -17, 10, -24, 2, -24, -8, -17, -12, -6, -12, 4, -23, 4, -7, 23, 9, 4, -2, 4, -2, -5, 0, -11, 4, -14, 8, -14, 12, -11, 14, -5, 14, 24] as Array<Number>;
     private const STRAIGHT_ICON = [-5, 25, -5, -3, -17, -3, 0, -26, 17, -3, 5, -3, 5, 25] as Array<Number>;
 
     private var _pack as RoutePack;
     private var _follower as RouteFollower;
     private var _arrow as TurnArrow;
+    private var _hints as DirectionHints;
+    private var _corners as CornerGuide;
     private var _icons as PlaceIcons;
     private var _dataScreens as DataScreens;
     private var _page as Number = 0;
@@ -52,6 +55,8 @@ class MapView extends WatchUi.View {
         _pack = pack;
         _follower = follower;
         _arrow = new TurnArrow(follower.line, pack.turns);
+        _hints = new DirectionHints(follower.line);
+        _corners = new CornerGuide(follower);
         _icons = new PlaceIcons(pack.places);
         _dataScreens = new DataScreens(follower, pack.heights, showSpeed);
         _pixels = System.getDeviceSettings().screenWidth.toFloat();
@@ -71,7 +76,7 @@ class MapView extends WatchUi.View {
     }
 
     private function mapCentre() as Number {
-        if (_centred || !_follower.onRoute) {
+        if (_centred || !_follower.onRoute || _follower.wrongWay) {
             return Layout.MAP_CENTRE_MIDDLE;
         }
         var canvas = _canvas;
@@ -81,6 +86,7 @@ class MapView extends WatchUi.View {
 
     function moveTo(x as Float, y as Float, heading as Float?, speed as Float?) as Void {
         _course.update(heading, speed);
+        _corners.update(_course);
         _motion.moveTo(x, y);
         if (!_spinning || !_located) {
             settle();
@@ -93,6 +99,7 @@ class MapView extends WatchUi.View {
     function loseFix() as Void {
         _goodFix = false;
         _course.lose();
+        _corners.stop(_course);
         refresh();
     }
 
@@ -185,11 +192,11 @@ class MapView extends WatchUi.View {
 
     private function findHeading() as Float {
         var compass = needsCompass() ? Sensor.getInfo().heading : null;
-        return compass != null ? compass : _course.heading;
+        return compass != null ? compass : _corners.heading;
     }
 
     private function needsCompass() as Boolean {
-        return _canvas != null && _page == 0 && !_course.isSteady() && System.getDisplayMode() != System.DISPLAY_MODE_OFF;
+        return _canvas != null && _page == 0 && !_course.isSteady() && !_corners.isGuiding && System.getDisplayMode() != System.DISPLAY_MODE_OFF;
     }
 
     function refreshData() as Void {
@@ -287,7 +294,7 @@ class MapView extends WatchUi.View {
     }
 
     private function isNearTurn() as Boolean {
-        return _follower.onRoute && !_follower.arrived && _follower.hasTurn() && _follower.metresToTurn() <= RouteFollower.SOON_METRES;
+        return _follower.onRoute && !_follower.arrived && !_follower.wrongWay && _follower.hasTurn() && _follower.metresToTurn() <= RouteFollower.SOON_METRES;
     }
 
     private function drawMap(dc as Dc) as Void {
@@ -326,6 +333,7 @@ class MapView extends WatchUi.View {
         if (_follower.hasTurn()) {
             taken.addAll(_arrow.draw(painter, _follower.turnIndex, 1 / scale));
         }
+        _hints.draw(painter, _follower.match.along, taken, 1 / scale);
         painter.drawDestination(route);
         _icons.pick(_motion.x, _motion.y, scale, !bold, taken);
     }
@@ -342,6 +350,10 @@ class MapView extends WatchUi.View {
         } else if (_follower.arrived) {
             clearBanner(dc, Theme.background, Theme.text);
             drawBannerText(dc, "Arrived", _pack.name, Layout.BANNER_ARRIVED_LEFT);
+        } else if (_follower.wrongWay) {
+            clearBanner(dc, OFF_ROUTE_COLOUR, Graphics.COLOR_WHITE);
+            fillIcon(dc, BACK_ICON, 1, 0.0);
+            drawBannerText(dc, "U-turn", "Wrong way", Layout.BANNER_TEXT_LEFT);
         } else if (_follower.hasTurn()) {
             drawTurnBanner(dc);
         } else {

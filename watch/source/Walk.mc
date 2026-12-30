@@ -73,7 +73,7 @@ class Walk {
         var pause = new Attention.VibeProfile(0, 200);
         if (event == EVENT_TURN_SOON || event == EVENT_BACK_ON_ROUTE) {
             Attention.vibrate([buzz] as Array<VibeProfile>);
-        } else if (event == EVENT_OFF_ROUTE) {
+        } else if (event == EVENT_OFF_ROUTE || event == EVENT_WRONG_WAY) {
             Attention.vibrate([buzz, pause, buzz, pause, buzz] as Array<VibeProfile>);
         } else {
             Attention.vibrate([buzz, pause, buzz] as Array<VibeProfile>);
@@ -87,6 +87,9 @@ class Walk {
         } else if (event == EVENT_TURN_NOW) {
             var high = new Attention.ToneProfile(HIGH_NOTE, NOTE_MILLIS);
             Attention.playTone({:toneProfile => [low, high] as Array<ToneProfile>});
+        } else if (event == EVENT_WRONG_WAY) {
+            var top = new Attention.ToneProfile(HIGH_NOTE, NOTE_MILLIS);
+            Attention.playTone({:toneProfile => [top, low, top, low] as Array<ToneProfile>});
         }
     }
 }
