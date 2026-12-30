@@ -7,7 +7,7 @@ module Layout {
     const SPINS_MAP = true;
     const SHOWS_RELIEF = true;
     const BEEPS = true;
-    const CANVAS_SIZE = 600;
+    const CANVAS_SIZES = [708, 600] as Array<Number>;
     const CANVAS_SPARE = 20;
     const REDRAW_PIXELS = 0.5;
     const REDRAW_RADIANS = 0.005;
@@ -29,7 +29,8 @@ module Layout {
     const BANNER_ARRIVED_LEFT = 140;
     const BANNER_ICON_X = 134;
     const BANNER_ICON_Y = 82;
-    const MAP_CENTRE = 318;
+    const MAP_CENTRE = 394;
+    const MAP_CENTRE_SMALL_CANVAS = 318;
     const MAP_CENTRE_OFF_ROUTE = 290;
     const WAITING_NAME = 186;
     const WAITING_CREDIT = 372;

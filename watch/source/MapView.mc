@@ -52,13 +52,28 @@ class MapView extends WatchUi.View {
         _arrow = new TurnArrow(follower.line, pack.turns);
         _dataScreens = new DataScreens(follower, pack.heights, showSpeed);
         _pixels = System.getDeviceSettings().screenWidth.toFloat();
-        if (Layout.SPINS_MAP) {
+        _canvas = Layout.SPINS_MAP ? makeCanvas() : null;
+    }
+
+    private function makeCanvas() as MapCanvas? {
+        var sizes = Layout.CANVAS_SIZES;
+        for (var i = 0; i < sizes.size(); i++) {
             try {
-                _canvas = new MapCanvas();
+                return new MapCanvas(sizes[i]);
             } catch (error) {
                 System.println(error.getErrorMessage());
             }
         }
+        return null;
+    }
+
+    private function mapCentre() as Number {
+        if (!_follower.onRoute) {
+            return Layout.MAP_CENTRE_OFF_ROUTE;
+        }
+        var canvas = _canvas;
+        var isSmall = canvas != null && canvas.size < Layout.CANVAS_SIZES[0];
+        return isSmall ? Layout.MAP_CENTRE_SMALL_CANVAS : Layout.MAP_CENTRE;
     }
 
     function moveTo(x as Float, y as Float, heading as Float?) as Void {
@@ -263,7 +278,7 @@ class MapView extends WatchUi.View {
         var heading = _motion.heading;
         var scale = dc.getWidth().toFloat() / widthInMetres();
         var centreX = dc.getWidth() / 2;
-        var centreY = _follower.onRoute ? Layout.MAP_CENTRE : Layout.MAP_CENTRE_OFF_ROUTE;
+        var centreY = mapCentre();
         dc.setClip(0, Layout.BANNER_HEIGHT, dc.getWidth(), dc.getHeight() - Layout.BANNER_HEIGHT);
         var painter = new MapPainter(dc, centreX, centreY, Layout.BANNER_HEIGHT, x, y, heading, scale);
         var canvas = _canvas;

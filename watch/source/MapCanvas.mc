@@ -2,8 +2,8 @@ import Toybox.Graphics;
 import Toybox.Lang;
 
 class MapCanvas {
-    private const MIDDLE = Layout.CANVAS_SIZE / 2;
-
+    var size as Number;
+    private var _middle as Number;
     private var _bitmap as BufferedBitmap;
     private var _x as Float = 0.0;
     private var _y as Float = 0.0;
@@ -11,8 +11,10 @@ class MapCanvas {
     private var _turn as Number = 0;
     private var _transform as Graphics.AffineTransform = new Graphics.AffineTransform();
 
-    function initialize() {
-        var options = {:width => Layout.CANVAS_SIZE, :height => Layout.CANVAS_SIZE};
+    function initialize(pixels as Number) {
+        size = pixels;
+        _middle = pixels / 2;
+        var options = {:width => pixels, :height => pixels};
         _bitmap = Graphics.createBufferedBitmap(options).get() as BufferedBitmap;
     }
 
@@ -31,12 +33,12 @@ class MapCanvas {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         dc.setAntiAlias(true);
-        return new MapPainter(dc, MIDDLE, MIDDLE, 0, x, y, 0.0, scale);
+        return new MapPainter(dc, _middle, _middle, 0, x, y, 0.0, scale);
     }
 
     function draw(dc as Dc, centreX as Number, centreY as Number, x as Float, y as Float, heading as Float) as Void {
         _transform.setToRotation(-heading);
-        _transform.translate(-MIDDLE - (x - _x) * _scale, -MIDDLE + (y - _y) * _scale);
+        _transform.translate(-_middle - (x - _x) * _scale, -_middle + (y - _y) * _scale);
         dc.drawBitmap2(centreX, centreY, _bitmap, {
             :transform => _transform,
             :filterMode => Graphics.FILTER_MODE_BILINEAR
