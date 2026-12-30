@@ -59,6 +59,23 @@ function isBusyOnlyWhileTurningOrMovingFast(logger as Logger) as Boolean {
 }
 
 (:test)
+function holdsTheMapThroughSmallChangesOfDirection(logger as Logger) as Boolean {
+    var motion = new Motion();
+    motion.moveTo(5.0, 6.0);
+    motion.turnTo(0.1);
+    Test.assert(!motion.hasTurnToMake());
+    motion.finishMove();
+    Test.assert(motion.x == 5 && motion.y == 6 && motion.heading == 0);
+    motion.turnTo(0.5);
+    Test.assert(motion.hasTurnToMake());
+    motion.step(1);
+    Test.assert(motion.isTurning);
+    motion.finish();
+    Test.assert(!motion.hasTurnToMake());
+    return true;
+}
+
+(:test)
 function ignoresWobblesButFollowsRealTurns(logger as Logger) as Boolean {
     var motion = new Motion();
     var widest = 0.0;

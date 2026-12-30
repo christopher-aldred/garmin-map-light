@@ -71,7 +71,6 @@ class MapDelegate extends WatchUi.BehaviorDelegate {
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.KeepGoing, null, :keepGoing, null));
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.SaveAndExit, null, :save, null));
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.DiscardAndExit, null, :discard, null));
-        menu.addItem(new WatchUi.MenuItem(Rez.Strings.Settings, null, :settings, null));
         WatchUi.pushView(menu, new EndWalkDelegate(_walk), WatchUi.SLIDE_UP);
     }
 }
@@ -87,10 +86,6 @@ class EndWalkDelegate extends WatchUi.Menu2InputDelegate {
     function onSelect(item as MenuItem) as Void {
         if (item.getId() == :keepGoing) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
-            return;
-        }
-        if (item.getId() == :settings) {
-            SettingsDelegate.show();
             return;
         }
         if (item.getId() == :save) {

@@ -93,8 +93,11 @@ class MapView extends WatchUi.View {
             _movingHeading = _corners.heading;
         }
         _motion.moveTo(x, y);
-        if (!_spinning || !_located) {
+        if (!_located || (!_spinning && !turnsOnlyAtCorners())) {
             settle();
+        } else if (!_spinning) {
+            _motion.finishMove();
+            _motion.turnTo(findHeading());
         }
         _located = true;
         _goodFix = true;
@@ -114,7 +117,7 @@ class MapView extends WatchUi.View {
             _drawnMode = mode;
         } else if (mode != _drawnMode) {
             WatchUi.requestUpdate();
-        } else if (mode == System.DISPLAY_MODE_LOW_POWER) {
+        } else if (mode == System.DISPLAY_MODE_LOW_POWER && _canvas == null) {
             if (System.getTimer() - _drawnAt >= DIM_REDRAW_MILLIS) {
                 WatchUi.requestUpdate();
             }
@@ -125,9 +128,18 @@ class MapView extends WatchUi.View {
     }
 
     private function resumeSpinning() as Void {
-        if (_shown && _canvas != null && _page == 0 && !_spinning && System.getDisplayMode() != System.DISPLAY_MODE_OFF) {
-            startTimer();
+        if (!_shown || _canvas == null || _page > 0 || _spinning || System.getDisplayMode() == System.DISPLAY_MODE_OFF) {
+            return;
         }
+        if (_usesCompass) {
+            startTimer();
+        } else if (_motion.hasTurnToMake()) {
+            startSpinning();
+        }
+    }
+
+    private function turnsOnlyAtCorners() as Boolean {
+        return _canvas != null && !_usesCompass && System.getDisplayMode() != System.DISPLAY_MODE_OFF;
     }
 
     function spin() as Void {
@@ -140,11 +152,16 @@ class MapView extends WatchUi.View {
         if (_located && hasMoved()) {
             WatchUi.requestUpdate();
         }
-        _calmChecks = _motion.isBusy ? 0 : _calmChecks + 1;
+        var isBusy = _usesCompass ? _motion.isBusy : _motion.isTurning;
+        _calmChecks = isBusy ? 0 : _calmChecks + 1;
         if (_resting && _motion.isBusy) {
             startSpinning();
         } else if (!_resting && _calmChecks >= CALM_CHECKS) {
-            rest();
+            if (_usesCompass) {
+                rest();
+            } else {
+                stop();
+            }
         }
     }
 
@@ -166,7 +183,9 @@ class MapView extends WatchUi.View {
             _timer.start(method(:refreshData), 1000, true);
         } else if (_canvas != null) {
             settle();
-            startSpinning();
+            if (_usesCompass) {
+                startSpinning();
+            }
         }
     }
 

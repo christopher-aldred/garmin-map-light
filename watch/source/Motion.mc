@@ -8,11 +8,13 @@ class Motion {
     private const MOVE_SHARE = 0.1;
     private const BUSY_RADIANS = 0.03;
     private const BUSY_METRES = 3;
+    private const REAL_TURN_RADIANS = 0.15;
 
     var x as Float = 0.0;
     var y as Float = 0.0;
     var heading as Float = 0.0;
     var isBusy as Boolean = false;
+    var isTurning as Boolean = false;
 
     private var _nextX as Float = 0.0;
     private var _nextY as Float = 0.0;
@@ -37,7 +39,8 @@ class Motion {
         }
         x += dx * moveShare;
         y += dy * moveShare;
-        isBusy = shortestTurn(heading, _nextHeading).abs() > BUSY_RADIANS || dx.abs() + dy.abs() > BUSY_METRES;
+        isTurning = shortestTurn(heading, _nextHeading).abs() > BUSY_RADIANS;
+        isBusy = isTurning || dx.abs() + dy.abs() > BUSY_METRES;
     }
 
     private function turnALittle() as Void {
@@ -56,9 +59,17 @@ class Motion {
         return beats == 1 ? share : (1 - Math.pow(1 - share, beats)).toFloat();
     }
 
-    function finish() as Void {
+    function hasTurnToMake() as Boolean {
+        return shortestTurn(heading, _nextHeading).abs() > REAL_TURN_RADIANS;
+    }
+
+    function finishMove() as Void {
         x = _nextX;
         y = _nextY;
+    }
+
+    function finish() as Void {
+        finishMove();
         heading = _nextHeading;
         _steadyHeading = _nextHeading;
     }
