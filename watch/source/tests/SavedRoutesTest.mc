@@ -62,13 +62,15 @@ function keepsContoursApartAndRemovesThemWithTheRoute(logger as Logger) as Boole
     pack["contours"] = [[0, 0, 5, 5, 0, 0, 5, 5]] as Layer;
     pack["mainContours"] = [] as Layer;
     pack["cliffs"] = [[1, 1, 6, 6, 1, 1, 6, 6]] as Layer;
+    pack["places"] = [0, 7, 8] as Line;
     var routes = new SavedRoutes();
     routes.add("a", pack);
     var stored = Application.Storage.getValue("routea") as PackData;
-    Test.assert(stored["contours"] == null && stored["cliffs"] == null);
+    Test.assert(stored["contours"] == null && stored["cliffs"] == null && stored["places"] == null);
     var opened = routes.open(routes.list[0]) as RoutePack;
     Test.assertEqual(opened.contours.size(), 1);
     Test.assertEqual(opened.cliffs[0][0], 1);
+    Test.assertEqual(opened.places[1], 7);
     routes.remove("a");
     Test.assert(Application.Storage.getValue("reliefa") == null);
     return true;

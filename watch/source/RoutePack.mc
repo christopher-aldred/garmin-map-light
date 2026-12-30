@@ -20,14 +20,14 @@ class RoutePack {
     var contours as Layer;
     var mainContours as Layer;
     var cliffs as Layer;
+    var places as Line;
     private var _origin as Line;
 
     function initialize(data as PackData) {
         name = data["name"] as String;
         route = data["route"] as Line;
         turns = data["turns"] as Line;
-        var savedHeights = data["heights"] as Line?;
-        heights = savedHeights != null ? savedHeights : [] as Line;
+        heights = optionalLine(data["heights"] as Line?);
         roads = data["roads"] as Layer;
         paths = data["paths"] as Layer;
         streams = data["streams"] as Layer;
@@ -36,7 +36,12 @@ class RoutePack {
         contours = optionalLayer(data["contours"] as Layer?);
         mainContours = optionalLayer(data["mainContours"] as Layer?);
         cliffs = optionalLayer(data["cliffs"] as Layer?);
+        places = optionalLine(data["places"] as Line?);
         _origin = data["origin"] as Line;
+    }
+
+    private function optionalLine(line as Line?) as Line {
+        return line != null ? line : [] as Line;
     }
 
     private function optionalLayer(layer as Layer?) as Layer {

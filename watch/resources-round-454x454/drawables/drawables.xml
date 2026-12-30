@@ -1,3 +1,13 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
+    <bitmap id="Peak" filename="place_peak.png" dithering="none"/>
+    <bitmap id="Trig" filename="place_trig.png" dithering="none"/>
+    <bitmap id="Lighthouse" filename="place_lighthouse.png" dithering="none"/>
+    <bitmap id="Fort" filename="place_fort.png" dithering="none"/>
+    <bitmap id="Ruins" filename="place_ruins.png" dithering="none"/>
+    <bitmap id="Cave" filename="place_cave.png" dithering="none"/>
+    <bitmap id="Viewpoint" filename="place_viewpoint.png" dithering="none"/>
+    <bitmap id="Campsite" filename="place_campsite.png" dithering="none"/>
+    <bitmap id="Church" filename="place_church.png" dithering="none"/>
+    <bitmap id="Parking" filename="place_parking.png" dithering="none"/>
 </drawables>

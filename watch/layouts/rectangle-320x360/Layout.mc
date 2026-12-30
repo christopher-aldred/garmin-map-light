@@ -7,6 +7,7 @@ module Layout {
     const SHOWS_RELIEF = false;
     const BEEPS = false;
     const CANVAS_SIZES = [] as Array<Number>;
+    const PLACE_ICONS = [] as Array<ResourceId>;
     const CANVAS_SPARE = 0;
     const REDRAW_PIXELS = 2.0;
     const REDRAW_RADIANS = 0.1;

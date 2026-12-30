@@ -23,6 +23,7 @@ class MapView extends WatchUi.View {
     private var _pack as RoutePack;
     private var _follower as RouteFollower;
     private var _arrow as TurnArrow;
+    private var _icons as PlaceIcons;
     private var _dataScreens as DataScreens;
     private var _page as Number = 0;
     private var _zoom as Number = 0;
@@ -50,6 +51,7 @@ class MapView extends WatchUi.View {
         _pack = pack;
         _follower = follower;
         _arrow = new TurnArrow(follower.line, pack.turns);
+        _icons = new PlaceIcons(pack.places);
         _dataScreens = new DataScreens(follower, pack.heights, showSpeed);
         _pixels = System.getDeviceSettings().screenWidth.toFloat();
         _canvas = Layout.SPINS_MAP ? makeCanvas() : null;
@@ -290,6 +292,7 @@ class MapView extends WatchUi.View {
             }
             canvas.draw(dc, centreX, centreY, x, y, heading);
         }
+        _icons.draw(dc, painter);
         if (!_follower.onRoute) {
             painter.drawWayBack(_follower.match.x, _follower.match.y);
         }
@@ -302,10 +305,13 @@ class MapView extends WatchUi.View {
         var bold = metres < ZOOM_WIDTHS[2];
         painter.drawMap(_pack, bold, metres <= ZOOM_WIDTHS[0]);
         painter.drawRoute(_follower.line, _follower.match.along, bold);
+        var route = _pack.route;
+        var taken = [route[route.size() - 2].toFloat(), route[route.size() - 1].toFloat()] as Array<Float>;
         if (_follower.hasTurn()) {
-            _arrow.draw(painter, _follower.turnIndex, 1 / scale);
+            taken.addAll(_arrow.draw(painter, _follower.turnIndex, 1 / scale));
         }
-        painter.drawDestination(_pack.route);
+        painter.drawDestination(route);
+        _icons.pick(_motion.x, _motion.y, scale, !bold, taken);
     }
 
     private function drawBanner(dc as Dc) as Void {

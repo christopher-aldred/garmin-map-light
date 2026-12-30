@@ -7,7 +7,7 @@ class SavedRoutes {
     private const LIST_KEY = "routes";
     private const ROUTE_KEY = "route";
     private const RELIEF_KEY = "relief";
-    private const RELIEF_LAYERS = ["contours", "mainContours", "cliffs"] as Array<String>;
+    private const RELIEF_LAYERS = ["contours", "mainContours", "cliffs", "places"] as Array<String>;
     private const OLD_ID = "";
     private const SAME_METRES = 2;
 

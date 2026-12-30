@@ -177,7 +177,8 @@ it("doesn't count routes on their way out towards the limit", async () => {
 
 it("hands over contours and cliffs only to a watch that asks", async () => {
   const line = [0, 0, 5, 5, 0, 0, 5, 5];
-  const relief = { contours: [line], mainContours: [], cliffs: [line] };
+  const oldRelief = { contours: [line], mainContours: [], cliffs: [line] };
+  const relief = { ...oldRelief, places: [0, 10, 20] };
   const body = JSON.stringify({ ...pack, relief });
   const { id } = await (await call("POST", "ABCDEFGH", undefined, body)).json();
   const load = async (query: string) => {
@@ -187,6 +188,16 @@ it("hands over contours and cliffs only to a watch that asks", async () => {
   expect(await load("")).toEqual({ parts: 1, ...pack });
   expect(await load("&relief=1")).toEqual({ parts: 1, ...pack, ...relief });
 
+  const old = JSON.stringify({ ...pack, relief: oldRelief });
+  expect((await call("POST", "ABCDEFGH", undefined, old)).status).toBe(200);
+  const uneven = { ...pack, relief: { ...relief, places: [0, 10] } };
+  const refused = await call(
+    "POST",
+    "ABCDEFGH",
+    undefined,
+    JSON.stringify(uneven),
+  );
+  expect(refused.status).toBe(400);
   const broken = JSON.stringify({ ...pack, relief: { contours: [["x"]] } });
   expect((await call("POST", "ABCDEFGH", undefined, broken)).status).toBe(400);
 });

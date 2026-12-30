@@ -126,7 +126,7 @@ function nearestOnSegment(point: Point, a: Point, b: Point): Point {
   return [a[0] + clamped * dx, a[1] + clamped * dy];
 }
 
-function nearestOnLine(point: Point, line: Point[]) {
+export function nearestOnLine(point: Point, line: Point[]) {
   let best = { off: Infinity, along: 0 };
   let along = 0;
   for (let i = 1; i < line.length; i++) {
@@ -441,6 +441,23 @@ function bendAt(route: Point[], along: number, reach: number): number {
   return ((bearing(at, after) - bearing(before, at) + 540) % 360) - 180;
 }
 
+export function nodePoints(
+  elements: OsmElement[],
+  toMetres: (point: LatLon) => Point,
+): Map<number, Point> {
+  const nodes = new Map<number, Point>();
+  for (const { type, id, lat, lon } of elements)
+    if (type === "node" && lat !== undefined && lon !== undefined)
+      nodes.set(id, toMetres({ lat, lon }));
+  return nodes;
+}
+
+export const placeNodes = (ids: number[], nodes: Map<number, Point>) =>
+  ids.flatMap((id) => {
+    const point = nodes.get(id);
+    return point ? [point] : [];
+  });
+
 export function makeRoutePack(
   name: string,
   gpx: LatLon[],
@@ -461,15 +478,8 @@ export function makeRoutePack(
 
   const outline = simplify(fullRoute, 10);
 
-  const nodes = new Map<number, Point>();
-  for (const { type, id, lat, lon } of elements)
-    if (type === "node" && lat !== undefined && lon !== undefined)
-      nodes.set(id, toMetres({ lat, lon }));
-  const toLine = (ids: number[]) =>
-    ids.flatMap((id) => {
-      const point = nodes.get(id);
-      return point ? [point] : [];
-    });
+  const nodes = nodePoints(elements, toMetres);
+  const toLine = (ids: number[]) => placeNodes(ids, nodes);
   const wayNodes = new Map<number, number[]>();
   for (const { type, id, nodes: ids } of elements)
     if (type === "way" && ids)

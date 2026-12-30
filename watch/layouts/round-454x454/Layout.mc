@@ -8,6 +8,18 @@ module Layout {
     const SHOWS_RELIEF = true;
     const BEEPS = true;
     const CANVAS_SIZES = [708, 600] as Array<Number>;
+    const PLACE_ICONS = [
+        Rez.Drawables.Peak,
+        Rez.Drawables.Trig,
+        Rez.Drawables.Lighthouse,
+        Rez.Drawables.Fort,
+        Rez.Drawables.Ruins,
+        Rez.Drawables.Cave,
+        Rez.Drawables.Viewpoint,
+        Rez.Drawables.Campsite,
+        Rez.Drawables.Church,
+        Rez.Drawables.Parking
+    ] as Array<ResourceId>;
     const CANVAS_SPARE = 20;
     const REDRAW_PIXELS = 0.5;
     const REDRAW_RADIANS = 0.005;

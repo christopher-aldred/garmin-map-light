@@ -17,10 +17,16 @@ const isLayer = (value: unknown): value is number[][] =>
 
 function readRelief(value: unknown): Relief | null {
   if (typeof value !== "object" || value === null) return null;
-  const { contours, mainContours, cliffs } = value as Record<string, unknown>;
+  const {
+    contours,
+    mainContours,
+    cliffs,
+    places = [],
+  } = value as Record<string, unknown>;
   if (!isLayer(contours) || !isLayer(mainContours) || !isLayer(cliffs))
     return null;
-  return { contours, mainContours, cliffs };
+  if (!isNumbers(places) || places.length % 3) return null;
+  return { contours, mainContours, cliffs, places };
 }
 
 export function readStoredRoute(value: unknown): RoutePack | null {

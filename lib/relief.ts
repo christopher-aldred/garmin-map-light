@@ -1,11 +1,14 @@
 import { readHeights, type LoadTile } from "./heights.js";
+import { findPlaces } from "./places.js";
 import {
   chunkLine,
   countLayerPoints,
   joinWays,
   layerBytes,
   MARGIN,
+  nodePoints,
   offRoute,
+  placeNodes,
   projection,
   simplify,
   type LatLon,
@@ -19,6 +22,7 @@ export type Relief = {
   contours: number[][];
   mainContours: number[][];
   cliffs: number[][];
+  places: number[];
 };
 
 export const MAX_RELIEF_POINTS = 2000;
@@ -145,23 +149,13 @@ function traceContours(grid: Grid, step: number): Map<number, Point[][]> {
 
 function findCliffs(
   elements: OsmElement[],
-  toMetres: (point: LatLon) => Point,
+  nodes: Map<number, Point>,
   route: Point[],
 ): number[][] {
-  const nodes = new Map<number, Point>();
-  for (const { type, id, lat, lon } of elements)
-    if (type === "node" && lat !== undefined && lon !== undefined)
-      nodes.set(id, toMetres({ lat, lon }));
   const near = elements
     .filter(({ type, tags }) => type === "way" && tags?.natural === "cliff")
     .flatMap(({ nodes: ids = [] }) =>
-      chunkLine(
-        ids.flatMap((id) => {
-          const point = nodes.get(id);
-          return point ? [point] : [];
-        }),
-        CLIFF_TOLERANCE,
-      ),
+      chunkLine(placeNodes(ids, nodes), CLIFF_TOLERANCE),
     )
     .map((line) => ({ line, off: offRoute(line, route) }))
     .filter(({ off }) => off <= MARGIN)
@@ -180,26 +174,28 @@ export async function makeRelief(
 ): Promise<Relief> {
   const { toMetres, toDegrees } = projection(points[0]);
   const route = simplify(points.map(toMetres), 10);
-  const cliffs = findCliffs(elements, toMetres, route);
+  const nodes = nodePoints(elements, toMetres);
+  const cliffs = findCliffs(elements, nodes, route);
+  const places = findPlaces(elements, nodes, route);
 
   const keys = gridAround(route);
-  const places = keys.map((key) => {
+  const samples = keys.map((key) => {
     const [column, row] = cellOf(key);
     return toDegrees([column * GRID, row * GRID]);
   });
-  const heights = await readHeights(places, loadTile, MAX_TILES);
+  const heights = await readHeights(samples, loadTile, MAX_TILES);
   const grid = smooth(new Map(keys.map((key, i) => [key, heights[i]])));
 
   for (const { step, tolerance } of DETAIL_STEPS) {
-    const relief: Relief = { contours: [], mainContours: [], cliffs };
+    const relief: Relief = { contours: [], mainContours: [], cliffs, places };
     for (const [level, lines] of traceContours(grid, step)) {
       const isMain = level % (step * LINES_PER_MAIN) === 0;
       const layer = isMain ? relief.mainContours : relief.contours;
       layer.push(...lines.flatMap((line) => chunkLine(line, tolerance)));
     }
-    const all = Object.values(relief).flat();
-    const isSmall = layerBytes(all) <= MAX_STORED_BYTES;
+    const all = [...relief.contours, ...relief.mainContours, ...cliffs];
+    const isSmall = layerBytes([...all, places]) <= MAX_STORED_BYTES;
     if (isSmall && countLayerPoints(all) <= MAX_RELIEF_POINTS) return relief;
   }
-  return { contours: [], mainContours: [], cliffs };
+  return { contours: [], mainContours: [], cliffs, places };
 }

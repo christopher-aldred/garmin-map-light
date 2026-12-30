@@ -10,7 +10,7 @@ function turnsTheShortWayPastNorth(logger as Logger) as Boolean {
     motion.turnTo(-3.0);
     motion.step(1);
     Test.assert(motion.heading > 3.0);
-    for (var i = 0; i < 80; i++) {
+    for (var i = 0; i < 200; i++) {
         motion.step(1);
     }
     Test.assert(Math.cos(motion.heading + 3.0) > 0.9999);
@@ -55,5 +55,24 @@ function isBusyOnlyWhileTurningOrMovingFast(logger as Logger) as Boolean {
     motion.moveTo(20.0, 0.0);
     motion.step(1);
     Test.assert(motion.isBusy);
+    return true;
+}
+
+(:test)
+function ignoresWobblesButFollowsRealTurns(logger as Logger) as Boolean {
+    var motion = new Motion();
+    var widest = 0.0;
+    for (var i = 0; i < 90; i++) {
+        motion.turnTo((0.12 * Math.sin(i * 0.19)).toFloat());
+        motion.step(1);
+        var swing = motion.heading;
+        widest = swing.abs() > widest ? swing.abs() : widest;
+    }
+    Test.assert(widest < 0.04);
+    motion.turnTo(1.57);
+    for (var i = 0; i < 15; i++) {
+        motion.step(1);
+    }
+    Test.assert(motion.heading > 1.25);
     return true;
 }

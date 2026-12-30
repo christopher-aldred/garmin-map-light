@@ -2,7 +2,9 @@ import Toybox.Lang;
 import Toybox.Math;
 
 class Motion {
-    private const TURN_SHARE = 0.21;
+    private const LEAST_TURN_SHARE = 0.03;
+    private const MOST_TURN_SHARE = 0.35;
+    private const FOLLOW_SHARE = 0.3;
     private const MOVE_SHARE = 0.1;
     private const BUSY_RADIANS = 0.03;
     private const BUSY_METRES = 3;
@@ -15,6 +17,7 @@ class Motion {
     private var _nextX as Float = 0.0;
     private var _nextY as Float = 0.0;
     private var _nextHeading as Float = 0.0;
+    private var _steadyHeading as Float = 0.0;
 
     function moveTo(nextX as Float, nextY as Float) as Void {
         _nextX = nextX;
@@ -26,15 +29,27 @@ class Motion {
     }
 
     function step(beats as Number) as Void {
-        var turn = _nextHeading - heading;
-        var shortest = Math.atan2(Math.sin(turn), Math.cos(turn)).toFloat();
         var dx = _nextX - x;
         var dy = _nextY - y;
         var moveShare = shareAfter(beats, MOVE_SHARE);
-        heading += shortest * shareAfter(beats, TURN_SHARE);
+        for (var i = 0; i < beats; i++) {
+            turnALittle();
+        }
         x += dx * moveShare;
         y += dy * moveShare;
-        isBusy = shortest.abs() > BUSY_RADIANS || dx.abs() + dy.abs() > BUSY_METRES;
+        isBusy = shortestTurn(heading, _nextHeading).abs() > BUSY_RADIANS || dx.abs() + dy.abs() > BUSY_METRES;
+    }
+
+    private function turnALittle() as Void {
+        var turn = shortestTurn(_steadyHeading, _nextHeading);
+        var share = LEAST_TURN_SHARE + turn * turn;
+        _steadyHeading += turn * (share < MOST_TURN_SHARE ? share : MOST_TURN_SHARE);
+        heading += shortestTurn(heading, _steadyHeading) * FOLLOW_SHARE;
+    }
+
+    private function shortestTurn(from as Float, to as Float) as Float {
+        var turn = to - from;
+        return Math.atan2(Math.sin(turn), Math.cos(turn)).toFloat();
     }
 
     private function shareAfter(beats as Number, share as Float) as Float {
@@ -45,5 +60,6 @@ class Motion {
         x = _nextX;
         y = _nextY;
         heading = _nextHeading;
+        _steadyHeading = _nextHeading;
     }
 }

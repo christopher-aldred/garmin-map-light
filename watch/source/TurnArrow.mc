@@ -14,9 +14,11 @@ class TurnArrow {
         _turns = turns;
     }
 
-    function draw(painter as MapPainter, turn as Number, metresPerPixel as Float) as Void {
+    function draw(painter as MapPainter, turn as Number, metresPerPixel as Float) as Array<Float> {
         var from = _turns[turn] - PIXELS_BEFORE * metresPerPixel;
-        painter.drawTurnArrow(lineBetween(from, endOf(turn, metresPerPixel)));
+        var line = lineBetween(from, endOf(turn, metresPerPixel));
+        painter.drawTurnArrow(line);
+        return line;
     }
 
     function endOf(turn as Number, metresPerPixel as Float) as Float {
