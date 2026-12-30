@@ -1,4 +1,5 @@
 import Toybox.Graphics;
+import Toybox.WatchUi;
 import Toybox.Lang;
 
 module Layout {
@@ -20,6 +21,7 @@ module Layout {
     const HOME_ACTION_X = 138;
     const GEAR = [284, 315] as Array<Number>;
     const HAS_ARROW_BUTTONS = false;
+    const MENU_KEY = WatchUi.KEY_ESC;
     const QR_MODULE = 8;
     const QR_TOP = 32;
     const QR_FOOTER = 304;

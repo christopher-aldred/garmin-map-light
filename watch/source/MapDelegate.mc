@@ -3,8 +3,11 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 class MapDelegate extends WatchUi.BehaviorDelegate {
+    private const HOLD_MILLIS = 700;
+
     private var _view as MapView;
     private var _walk as Walk;
+    private var _pressedAt as Number = 0;
 
     function initialize(view as MapView, walk as Walk) {
         BehaviorDelegate.initialize();
@@ -34,12 +37,21 @@ class MapDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
+        _pressedAt = 0;
         SettingsDelegate.show();
         return true;
     }
 
+    function onKeyPressed(event as KeyEvent) as Boolean {
+        _pressedAt = event.getKey() == Layout.MENU_KEY ? System.getTimer() : 0;
+        return false;
+    }
+
     function onKey(event as KeyEvent) as Boolean {
         var key = event.getKey();
+        if (key == Layout.MENU_KEY && wasHeld()) {
+            return onMenu();
+        }
         if (key == WatchUi.KEY_ENTER) {
             if (Layout.HAS_ARROW_BUTTONS || Settings.allowsTouch()) {
                 _view.zoomOrShowMap();
@@ -56,6 +68,12 @@ class MapDelegate extends WatchUi.BehaviorDelegate {
             return false;
         }
         return true;
+    }
+
+    private function wasHeld() as Boolean {
+        var held = _pressedAt != 0 && System.getTimer() - _pressedAt >= HOLD_MILLIS;
+        _pressedAt = 0;
+        return held;
     }
 
     private function askToFinish() as Void {
