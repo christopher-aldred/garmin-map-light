@@ -3,15 +3,21 @@ import { splitRoute } from "../lib/route-parts.js";
 import {
   MAX_STORED_BYTES,
   readCode,
+  readRouteIds,
   readStoredRoute,
   type RouteSummary,
 } from "../lib/stored-route.js";
 
 export const MAX_PER_WATCH = 10;
 const MAX_ROUTES = 1000;
-const REQUESTS_PER_MINUTE = 40;
+export const REQUESTS_PER_MINUTE = 120;
 
-export type SavedRoute = { sent: number; loaded: boolean; pack: RoutePack };
+export type SavedRoute = {
+  sent: number;
+  loaded: boolean;
+  removing?: boolean;
+  pack: RoutePack;
+};
 export type RouteFiles = {
   list: (code: string) => Promise<string[]>;
   read: (code: string, id: string) => Promise<SavedRoute | null>;
@@ -22,6 +28,10 @@ export type RouteFiles = {
 
 const answer = (status: number, body: unknown) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+async function readJson(request: Request): Promise<unknown> {
+  return request.json().catch(() => null);
+}
 
 function lengthOf(route: number[]) {
   let metres = 0;
@@ -48,12 +58,44 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     for (const id of await files.list(code)) {
       const saved = await files.read(code, id);
       if (!saved) continue;
-      const { sent, loaded, pack } = saved;
+      const { sent, loaded, removing = false, pack } = saved;
       const metres = lengthOf(pack.route);
-      routes.push({ id, name: pack.name, metres, sent, loaded });
+      routes.push({ id, name: pack.name, metres, sent, loaded, removing });
     }
-    routes.sort((a, b) => b.sent - a.sent);
-    return answer(200, { routes });
+    return routes.sort((a, b) => b.sent - a.sent);
+  }
+
+  async function change(
+    code: string,
+    id: string,
+    changes: Partial<SavedRoute>,
+  ) {
+    const saved = await files.read(code, id);
+    if (saved) await files.write(code, id, { ...saved, ...changes });
+  }
+
+  async function remove(code: string, id: string) {
+    const onWatch = !!(await files.read(code, id))?.loaded;
+    if (onWatch) await change(code, id, { removing: true });
+    else await files.remove(code, id);
+    return answer(200, { onWatch });
+  }
+
+  async function matchWatch(code: string, request: Request) {
+    const onWatch = readRouteIds(await readJson(request));
+    if (!onWatch) return answer(400, { error: "That isn't a list of routes." });
+    const routes: RouteSummary[] = [];
+    const remove: string[] = [];
+    for (const route of await list(code)) {
+      const loaded = onWatch.includes(route.id);
+      if (route.removing && loaded) remove.push(route.id);
+      else if (route.removing) await files.remove(code, route.id);
+      else {
+        if (loaded !== route.loaded) await change(code, route.id, { loaded });
+        if (!loaded) routes.push({ ...route, loaded });
+      }
+    }
+    return answer(200, { routes, remove });
   }
 
   async function add(code: string, request: Request) {
@@ -68,7 +110,8 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     }
     const pack = readStoredRoute(body);
     if (!pack) return answer(400, { error: "That isn't a route." });
-    if ((await files.list(code)).length >= MAX_PER_WATCH)
+    const kept = (await list(code)).filter(({ removing }) => !removing);
+    if (kept.length >= MAX_PER_WATCH)
       return answer(409, {
         error: `This watch has ${MAX_PER_WATCH} routes. Remove one first.`,
       });
@@ -81,11 +124,12 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
 
   async function load(code: string, id: string, part: number) {
     const saved = await files.read(code, id);
-    if (!saved) return answer(404, { error: "That route was removed." });
+    if (!saved || saved.removing)
+      return answer(404, { error: "That route was removed." });
     const parts = splitRoute(saved.pack);
     if (!parts[part]) return answer(400, { error: "There's no such part." });
     if (part === parts.length - 1 && !saved.loaded)
-      await files.write(code, id, { ...saved, loaded: true });
+      await change(code, id, { loaded: true });
     return answer(200, { parts: parts.length, ...parts[part] });
   }
 
@@ -101,17 +145,17 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     if (!code)
       return answer(400, { error: "Scan the QR code on your watch again." });
     if (id === undefined) {
-      if (request.method === "GET") return list(code);
+      if (request.method === "GET")
+        return answer(200, { routes: await list(code) });
       if (request.method === "POST") return add(code, request);
     } else if (/^[0-9a-f]{8}$/.test(id)) {
       if (request.method === "GET") {
         const part = new URL(request.url).searchParams.get("part");
         return load(code, id, Number(part ?? NaN));
       }
-      if (request.method === "DELETE") {
-        await files.remove(code, id);
-        return answer(200, { removed: true });
-      }
+      if (request.method === "DELETE") return remove(code, id);
+    } else if (id === "watch" && request.method === "POST") {
+      return matchWatch(code, request);
     }
     return answer(405, { error: "Not allowed." });
   };

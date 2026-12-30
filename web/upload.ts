@@ -14,6 +14,7 @@ import {
 import { readCode, type RouteSummary } from "../lib/stored-route.js";
 
 const CODE_KEY = "watch-code";
+const REFRESH_MILLIS = 10_000;
 const find = <T extends Element = HTMLElement>(selector: string) => {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error(`The page has no ${selector}`);
@@ -30,17 +31,24 @@ const list = find("ul");
 
 let code: string | null = null;
 let drawn: LatLon[] = [];
+let shown = "";
 const say = (text: string) => {
   find("#status").textContent = text;
 };
 
-function describe({ metres, sent, loaded }: RouteSummary) {
+function whereIs({ loaded, removing }: RouteSummary) {
+  if (removing) return "leaves your watch when you next open Map Nav";
+  return loaded ? "on your watch" : "not on your watch";
+}
+
+function describe(route: RouteSummary) {
+  const { metres, sent } = route;
   const length = `${(metres / 1000).toFixed(1)} km`;
   const day = new Date(sent).toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
   });
-  return `${length}, sent ${day}, ${loaded ? "loaded on watch" : "not loaded yet"}`;
+  return `${length}, sent ${day}, ${whereIs(route)}`;
 }
 
 function routeItem(route: RouteSummary) {
@@ -52,16 +60,21 @@ function routeItem(route: RouteSummary) {
   name.textContent = route.name;
   detail.textContent = describe(route);
   remove.textContent = "Remove";
+  remove.hidden = route.removing;
   remove.ariaLabel = `Remove ${route.name}`;
   remove.addEventListener("click", async () => {
     remove.disabled = true;
     const response = await fetch(`/api/routes/${code}/${route.id}`, {
       method: "DELETE",
     }).catch(() => null);
+    remove.disabled = !!response?.ok;
+    if (!response?.ok)
+      return say("That didn't work. Check your connection and try again.");
+    const { onWatch } = await response.json();
     say(
-      response?.ok
-        ? `${route.name} removed.`
-        : "That didn't work. Check your connection and try again.",
+      onWatch
+        ? `Open Map Nav on your watch, near your phone, to finish removing ${route.name}.`
+        : `${route.name} removed.`,
     );
     await showRoutes();
   });
@@ -72,13 +85,13 @@ function routeItem(route: RouteSummary) {
 
 async function showRoutes() {
   const asked = code;
-  const response = asked
-    ? await fetch(`/api/routes/${asked}`).catch(() => null)
-    : null;
-  const routes: RouteSummary[] = response?.ok
-    ? (await response.json()).routes
-    : [];
-  if (asked !== code) return;
+  if (!asked) return;
+  const response = await fetch(`/api/routes/${asked}`).catch(() => null);
+  if (!response?.ok) return;
+  const { routes }: { routes: RouteSummary[] } = await response.json();
+  const found = JSON.stringify(routes);
+  if (asked !== code || found === shown) return;
+  shown = found;
   section.hidden = !routes.length;
   list.replaceChildren(...routes.map(routeItem));
 }
@@ -153,6 +166,8 @@ function findWatch() {
   code = localStorage.getItem(CODE_KEY);
   find("#scan").hidden = !!code;
   find("#send").hidden = !code;
+  section.hidden = true;
+  shown = "";
   void showRoutes();
 }
 
@@ -173,6 +188,10 @@ async function takeSharedFile() {
   say(`${name} is chosen. Tap Send route.`);
 }
 
+function refresh() {
+  if (document.visibilityState === "visible") void showRoutes();
+}
+
 type InstallEvent = Event & { prompt: () => Promise<{ outcome: string }> };
 
 function offerInstall(event: Event) {
@@ -189,6 +208,8 @@ function offerInstall(event: Event) {
 
 window.addEventListener("beforeinstallprompt", offerInstall);
 window.addEventListener("hashchange", findWatch);
+document.addEventListener("visibilitychange", refresh);
+setInterval(refresh, REFRESH_MILLIS);
 void navigator.serviceWorker?.register("/sw.js");
 findWatch();
 void takeSharedFile();

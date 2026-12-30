@@ -9,7 +9,6 @@ class SendView extends WatchUi.View {
     private const FOOTER_TOP = 304;
 
     private var _store as RouteStore;
-    private var _site as String;
     private var _qr as QrCode;
     private var _message as String = "Tap when sent";
     private var _loading as Boolean = false;
@@ -18,8 +17,7 @@ class SendView extends WatchUi.View {
     function initialize(store as RouteStore) {
         View.initialize();
         _store = store;
-        _site = WatchUi.loadResource(Rez.Strings.Site) as String;
-        _qr = new QrCode("https://" + _site + "/#" + store.code);
+        _qr = new QrCode("https://" + store.site + "/#" + store.code);
     }
 
     function getRoute() as Void {
@@ -27,13 +25,13 @@ class SendView extends WatchUi.View {
             return;
         }
         startLoading("Looking");
-        _store.findRoutes(_site, method(:onFound));
+        _store.findRoutes(method(:onFound));
     }
 
     function load(id as String) as Void {
         startLoading("Getting route");
         _downloading = true;
-        _store.download(_site, id, method(:onDownloaded));
+        _store.download(id, method(:onDownloaded));
     }
 
     function onFound(status as Number) as Void {
@@ -42,7 +40,7 @@ class SendView extends WatchUi.View {
         if (status != 200) {
             showFailure(status);
         } else if (routes.size() == 0) {
-            _message = "No route sent yet";
+            _message = "No new routes";
         } else if (routes.size() == 1) {
             load(routes[0]["id"] as String);
         } else {
@@ -56,7 +54,7 @@ class SendView extends WatchUi.View {
         _loading = false;
         _downloading = false;
         if (status == 200) {
-            WatchUi.switchToView(new HomeView(_store), new HomeDelegate(_store), WatchUi.SLIDE_RIGHT);
+            HomeDelegate.show(_store);
             return;
         }
         showFailure(status);
@@ -72,6 +70,8 @@ class SendView extends WatchUi.View {
     private function showFailure(status as Number) as Void {
         if (status == Communications.BLE_CONNECTION_UNAVAILABLE) {
             _message = "Connect your phone";
+        } else if (status == RouteStore.WATCH_FULL) {
+            _message = "Full: remove a route";
         } else if (status < 0 && status >= Communications.BLE_REQUEST_CANCELLED) {
             _message = "Lost phone, tap again";
         } else {
@@ -82,7 +82,7 @@ class SendView extends WatchUi.View {
     private function showChoices(routes as Array<RouteSummary>) as Void {
         var menu = new WatchUi.Menu2({:title => Rez.Strings.ChooseRoute});
         for (var i = 0; i < routes.size(); i++) {
-            var length = ((routes[i]["metres"] as Number) / 1000.0).format("%.1f") + " km";
+            var length = Distance.format((routes[i]["metres"] as Number).toFloat());
             menu.addItem(new WatchUi.MenuItem(routes[i]["name"] as String, length, routes[i]["id"] as String, null));
         }
         WatchUi.pushView(menu, new ChooseRouteDelegate(self), WatchUi.SLIDE_UP);

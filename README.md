@@ -6,16 +6,16 @@ An offline map with turn-by-turn directions for the Garmin Venu Sq 2. Install th
 
 1. On the watch, open Map Nav and tap **Get route**. It shows a QR code.
 2. Scan it with your phone's camera. The page opens for your watch and remembers it, so next time you can go straight to https://approach-live.up.railway.app. Choose a GPX file, or tap **Draw a route**.
-3. Tap the watch, with your phone nearby, online and running Garmin Connect. If several routes are waiting, pick one. It replaces the route on the watch.
-4. Tap **Start**. From here the phone isn't needed.
+3. Tap the watch, with your phone nearby, online and running Garmin Connect. If several routes are waiting, pick one. It joins the routes already on the watch.
+4. Tap a route and choose how to record it. From here the phone isn't needed. **Remove route** is in the same menu.
 
 On Android, open the page in Chrome and tap **Install**. After that, sharing a GPX file from another app offers **Send to watch**, which opens the page with the file chosen. iPhones don't support this.
 
-The page lists the routes sent to your watch, up to 10, and shows which have been loaded. **Remove** deletes a route from the site; the copy on the watch stays until you load another.
+The page lists the routes sent to your watch, up to 10, and shows which are on it. When Map Nav opens with the phone nearby, the watch tells the site which routes it has and deletes any you removed on the page. Until the watch confirms, the page says the route is still leaving. A route removed on the watch stays on the page, so you can load it again.
 
 To draw, move the map to your start, tap **Draw**, and trace the route with one finger. Each line snaps to the roads and paths under it, or stays as drawn where there are none. Two fingers zoom. Lift and draw again to carry on from the end.
 
-Start asks whether to record a walk, run or bike ride; Garmin fixes the type when recording starts. A bike ride shows speed in place of pace. To save battery the map redraws only once you've moved or turned enough to see it, every ten seconds when the screen is dimmed, and never when it's off.
+The menu asks whether to record a walk, run or bike ride; Garmin fixes the type when recording starts. A bike ride shows speed in place of pace. To save battery the map redraws only once you've moved or turned enough to see it, every ten seconds when the screen is dimmed, and never when it's off.
 
 On the move, swipe up or down for the data screens: time, distance, pace, average pace and heart rate, then distance and time to go, arrival, next turn and the clock. The last screen, one swipe down from the map, is the elevation profile: the whole route's heights, green where it's gentle through yellow to red at 20% or steeper, up or down, with a marker where you are and the part behind you dimmed. A turn or off-route alert brings the map back. White arrows on the route show the next eight turns. Paths are dashed close up and solid when zoomed out, to keep drawing light. Tap the screen or press the top button to zoom. Back lets you save or discard the recording.
 
@@ -29,6 +29,7 @@ On the move, swipe up or down for the data screens: time, distance, pace, averag
 ## Limits
 
 - The phone link refuses large responses (error -402), so the watch fetches a route in parts of about 4 KB.
+- The watch keeps as many routes as fit. Garmin gives no total for this model; a route with its map takes 3 to 30 KB. When it's full, the app asks you to remove one.
 - Garmin allows 32 KB per saved value and 240,000 instructions per screen update. Long routes get a simpler map with less around them; very long ones have to be split.
 - The page loads the map in squares of about 2 km along the route, up to 48 of them.
 - The page uses OpenStreetMap's main API and map tiles, which suit personal use. Use another map source before giving this to many people.

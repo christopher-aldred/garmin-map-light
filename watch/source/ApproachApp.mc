@@ -9,6 +9,7 @@ class ApproachApp extends Application.AppBase {
 
     function getInitialView() as [Views] or [Views, InputDelegates] {
         var store = new RouteStore();
-        return [new HomeView(store), new HomeDelegate(store)];
+        var view = new HomeView(store);
+        return [view, new HomeDelegate(view, store)];
     }
 }

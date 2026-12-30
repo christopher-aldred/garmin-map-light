@@ -6,9 +6,10 @@ import Toybox.WatchUi;
 class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
     private static const SPORT_KEY = "sport";
 
-    private var _pack as RoutePack;
+    private var _store as RouteStore;
+    private var _route as SavedRoute;
 
-    static function makeMenu() as Menu2 {
+    static function makeMenu(route as SavedRoute) as Menu2 {
         var sports = [Activity.SPORT_WALKING, Activity.SPORT_RUNNING, Activity.SPORT_CYCLING] as Array<Activity.Sport>;
         var names = [Rez.Strings.Walk, Rez.Strings.Run, Rez.Strings.Bike] as Array<ResourceId>;
         var menu = new WatchUi.Menu2({:title => Rez.Strings.RecordAs});
@@ -19,18 +20,29 @@ class ChooseSportDelegate extends WatchUi.Menu2InputDelegate {
                 menu.setFocus(i);
             }
         }
+        menu.addItem(new WatchUi.MenuItem(Rez.Strings.RemoveRoute, route["name"] as String, :remove, null));
         return menu;
     }
 
-    function initialize(pack as RoutePack) {
+    function initialize(store as RouteStore, route as SavedRoute) {
         Menu2InputDelegate.initialize();
-        _pack = pack;
+        _store = store;
+        _route = route;
     }
 
     function onSelect(item as MenuItem) as Void {
+        if (item.getId() == :remove) {
+            WatchUi.switchToView(RemoveRouteDelegate.makeMenu(_route), new RemoveRouteDelegate(_store, _route), WatchUi.SLIDE_LEFT);
+            return;
+        }
+        var pack = _store.saved.open(_route);
+        if (pack == null) {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            return;
+        }
         var sport = item.getId() as Activity.Sport;
         Application.Storage.setValue(SPORT_KEY, sport as Number);
-        var walk = new Walk(_pack, sport);
+        var walk = new Walk(pack, sport);
         WatchUi.switchToView(walk.view, new MapDelegate(walk.view, walk), WatchUi.SLIDE_LEFT);
     }
 }

@@ -6,6 +6,10 @@
     <string id="Walk">Walk</string>
     <string id="Run">Run</string>
     <string id="Bike">Bike</string>
+    <string id="RemoveRoute">Remove route</string>
+    <string id="RemoveQuestion">Remove?</string>
+    <string id="Keep">Keep</string>
+    <string id="Remove">Remove</string>
     <string id="EndWalk">Finish?</string>
     <string id="KeepGoing">Keep going</string>
     <string id="SaveAndExit">Save and exit</string>

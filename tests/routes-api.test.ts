@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from "vitest";
 import {
   makeRouteApi,
   MAX_PER_WATCH,
+  REQUESTS_PER_MINUTE,
   type SavedRoute,
 } from "../server/routes.js";
 
@@ -38,6 +39,8 @@ const send = async (name: string, code = "ABCDEFGH") => {
   const body = JSON.stringify({ ...pack, name });
   return (await (await call("POST", code, undefined, body)).json()).id;
 };
+const matchWatch = async (...on: string[]) =>
+  (await call("POST", "ABCDEFGH", "watch", JSON.stringify({ on }))).json();
 const routes = async (code = "ABCDEFGH") =>
   (await (await call("GET", code)).json()).routes;
 
@@ -100,7 +103,7 @@ it("limits routes per watch and requests per minute", async () => {
   expect(await send("One more")).toBeUndefined();
   expect(saved.size).toBe(MAX_PER_WATCH);
   time += 60_000;
-  for (let i = 0; i < 40; i++) await call("GET", "ABCDEFGH");
+  for (let i = 0; i < REQUESTS_PER_MINUTE; i++) await call("GET", "ABCDEFGH");
   expect((await call("GET", "ABCDEFGH")).status).toBe(429);
 });
 
@@ -136,4 +139,38 @@ it("still takes a route sent without heights", async () => {
     JSON.stringify(older),
   );
   expect(response.status).toBe(200);
+});
+
+it("keeps a removed route until the watch has let go of it", async () => {
+  const id = await send("First");
+  await call("GET", "ABCDEFGH", id);
+  await call("DELETE", "ABCDEFGH", id);
+  expect(await routes()).toMatchObject([{ name: "First", removing: true }]);
+  expect((await call("GET", "ABCDEFGH", id)).status).toBe(404);
+  expect(await matchWatch(id)).toEqual({ routes: [], remove: [id] });
+  expect(await routes()).toHaveLength(1);
+  expect(await matchWatch()).toEqual({ routes: [], remove: [] });
+  expect(await routes()).toEqual([]);
+});
+
+it("shows what the watch says it has", async () => {
+  const first = await send("First");
+  const second = await send("Second");
+  await call("GET", "ABCDEFGH", first);
+  const { routes: missing } = await matchWatch(second, "unknown1");
+  expect(missing).toMatchObject([{ id: first, loaded: false }]);
+  expect(await routes()).toMatchObject([
+    { name: "Second", loaded: true },
+    { name: "First", loaded: false },
+  ]);
+  const bad = await call("POST", "ABCDEFGH", "watch", '{"on":[1]}');
+  expect(bad.status).toBe(400);
+});
+
+it("doesn't count routes on their way out towards the limit", async () => {
+  const id = await send("First");
+  for (let i = 1; i < MAX_PER_WATCH; i++) await send(`Route ${i}`);
+  await call("GET", "ABCDEFGH", id);
+  await call("DELETE", "ABCDEFGH", id);
+  expect(await send("One more")).toBeDefined();
 });

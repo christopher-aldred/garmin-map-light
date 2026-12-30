@@ -25,7 +25,7 @@ class SendDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        WatchUi.switchToView(new HomeView(_store), new HomeDelegate(_store), WatchUi.SLIDE_RIGHT);
+        HomeDelegate.show(_store);
         return true;
     }
 }

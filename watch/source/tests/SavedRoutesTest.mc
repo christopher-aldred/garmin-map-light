@@ -1,0 +1,50 @@
+import Toybox.Application;
+import Toybox.Lang;
+import Toybox.Test;
+
+(:debug)
+function makePack(name as String) as PackData {
+    return {"name" => name, "route" => [0, 0, 0, 100] as Line} as PackData;
+}
+
+(:test)
+function keepsSeveralRoutesNewestFirst(logger as Logger) as Boolean {
+    Application.Storage.clearValues();
+    var routes = new SavedRoutes();
+    Test.assert(routes.add("a", makePack("First")));
+    Test.assert(routes.add("b", makePack("Second")));
+    var saved = new SavedRoutes().list;
+    Test.assertEqual(saved.size(), 2);
+    Test.assert((saved[0]["name"] as String).equals("Second"));
+    Test.assertEqual(saved[1]["metres"] as Number, 100);
+    return true;
+}
+
+(:test)
+function removesOnlyTheChosenRoute(logger as Logger) as Boolean {
+    Application.Storage.clearValues();
+    var routes = new SavedRoutes();
+    routes.add("a", makePack("First"));
+    routes.add("b", makePack("Second"));
+    routes.remove("a");
+    var ids = new SavedRoutes().ids();
+    Test.assertEqual(ids.size(), 1);
+    Test.assert(ids[0].equals("b"));
+    Test.assert(Application.Storage.getValue("routea") == null);
+    return true;
+}
+
+(:test)
+function keepsTheRouteFromBeforeTheListUntilItsReloaded(logger as Logger) as Boolean {
+    Application.Storage.clearValues();
+    Application.Storage.setValue("route", makePack("Old") as Dictionary<Application.Storage.KeyType, Application.Storage.ValueType>);
+    var routes = new SavedRoutes();
+    Test.assertEqual(routes.list.size(), 1);
+    Test.assertEqual(routes.ids().size(), 0);
+    routes.add("a", makePack("Other"));
+    Test.assertEqual(routes.list.size(), 2);
+    routes.add("b", makePack("Old"));
+    Test.assertEqual(routes.list.size(), 2);
+    Test.assertEqual(routes.ids().size(), 2);
+    return true;
+}

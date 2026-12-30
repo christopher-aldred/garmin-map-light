@@ -55,4 +55,13 @@ export type RouteSummary = {
   metres: number;
   sent: number;
   loaded: boolean;
+  removing: boolean;
 };
+
+export function readRouteIds(value: unknown): string[] | null {
+  if (typeof value !== "object" || value === null || !("on" in value))
+    return null;
+  const ids = value.on;
+  const isIds = Array.isArray(ids) && ids.every((id) => typeof id === "string");
+  return isIds ? ids : null;
+}
