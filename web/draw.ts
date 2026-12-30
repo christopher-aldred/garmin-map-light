@@ -1,6 +1,6 @@
 import type { LayerGroup, Map as LeafletMap, Polyline } from "leaflet";
 import { lineLength, type LatLon } from "../lib/route-pack.js";
-import { snapToPaths } from "../lib/snap.js";
+import { fingerSlack, snapToPaths } from "../lib/snap.js";
 import { nextPaint } from "./loading.js";
 import { cachedMap } from "./osm.js";
 
@@ -13,9 +13,9 @@ const STYLE_HASH = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
 const PLACE_KEY = "map-place";
 const FIRST_PLACE: Place = { lat: 54.5, lng: -3, zoom: 5 };
 const WALK_ZOOM = 16;
-const MIN_DRAW_ZOOM = 14;
-const FINGER_PIXELS = 10;
-const MIN_SLACK = 6;
+const MIN_DRAW_ZOOM = 11;
+const STREET_ZOOM = 13;
+const MIN_STROKE_PIXELS = 20;
 const MAP_MARGIN = 100;
 const ROUTE_STYLE = { color: "#c2185b", weight: 6, opacity: 0.85 };
 const PEN_STYLE = { color: "#c2185b", weight: 4, dashArray: "4 8" };
@@ -154,6 +154,8 @@ class Drawing {
       advise(`${length}Move the map to where you want to draw, then tap Draw.`);
     else if (this.map.getZoom() < MIN_DRAW_ZOOM)
       advise(`${length}Zoom in to draw.`);
+    else if (this.map.getZoom() < STREET_ZOOM)
+      advise(`${length}Draw along the paths. In towns, zoom in first.`);
     else if (metres)
       advise(`${length}Keep drawing from the end, or tap Use route.`);
     else advise("Draw along the paths with one finger. Use two to zoom.");
@@ -188,7 +190,7 @@ class Drawing {
       ({ lat, lng }) => ({ lat, lon: lng }),
     );
     const metresPerPixel = this.metresPerPixel();
-    if (lineLength(drawn) < metresPerPixel * FINGER_PIXELS * 2) {
+    if (lineLength(drawn) < metresPerPixel * MIN_STROKE_PIXELS) {
       pen.remove();
       return;
     }
@@ -198,9 +200,8 @@ class Drawing {
     try {
       await nextPaint();
       const line = end ? [end, ...drawn] : drawn;
-      const slack = Math.max(MIN_SLACK, metresPerPixel * FINGER_PIXELS);
       const elements = await cachedMap(line, MAP_MARGIN);
-      const snapped = snapToPaths(line, elements, slack);
+      const snapped = snapToPaths(line, elements, fingerSlack(metresPerPixel));
       this.strokes.push(end ? [end, ...snapped] : snapped);
       this.show();
     } catch (error) {

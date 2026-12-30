@@ -20,6 +20,9 @@ type Candidate = { at: Point; node: number | null; cost: number };
 type Trace = { metres: number; nodes: number[] };
 
 const ROAD_WIDTH = 8;
+const FINGER_PIXELS = 10;
+const MIN_SLACK = 6;
+const MAX_SLACK = 120;
 const NODE_SPACING = 12;
 const REACH = 3;
 const MAX_CANDIDATES = 6;
@@ -220,6 +223,9 @@ function removeSpurs(line: Point[], longest: number): Point[] {
   }
   return kept;
 }
+
+export const fingerSlack = (metresPerPixel: number) =>
+  Math.min(MAX_SLACK, Math.max(MIN_SLACK, metresPerPixel * FINGER_PIXELS));
 
 export function moveToRoads(route: LatLon[], elements: OsmElement[]) {
   const { toMetres } = projection(route[0]);

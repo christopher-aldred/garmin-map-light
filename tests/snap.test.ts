@@ -7,7 +7,12 @@ import {
   type OsmElement,
   type Point,
 } from "../lib/route-pack.js";
-import { moveToRoads, sampleLine, snapToPaths } from "../lib/snap.js";
+import {
+  fingerSlack,
+  moveToRoads,
+  sampleLine,
+  snapToPaths,
+} from "../lib/snap.js";
 
 const { toDegrees, toMetres } = projection({ lat: 53, lon: -1.6 });
 
@@ -136,6 +141,10 @@ describe("snapping a drawn line", () => {
     expect(line[1]).toEqual([0, 300]);
     expect(line[2][1]).toBe(300);
     expect(line[2][0]).toBeGreaterThan(270);
+  });
+
+  it("allows for a finger's width, but not for more than 120 m zoomed out", () => {
+    expect([0.3, 5, 11, 47].map(fingerSlack)).toEqual([6, 50, 110, 120]);
   });
 
   it("keeps an out-and-back along the same path", () => {
