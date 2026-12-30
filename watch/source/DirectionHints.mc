@@ -1,10 +1,11 @@
 import Toybox.Lang;
 
 class DirectionHints {
-    private const STEP_PIXELS = 58 * Layout.SCALE;
-    private const CLEAR_PIXELS = 30 * Layout.SCALE;
-    private const HALF_PIXELS = 5 * Layout.SCALE;
-    private const MOST_HINTS = 12;
+    private const STEP_PIXELS = 42 * Layout.SCALE;
+    private const CLEAR_PIXELS = 26 * Layout.SCALE;
+    private const HALF_PIXELS = 8 * Layout.SCALE;
+    private const MOST_HINTS = 16;
+    private const STRAIGHT_SHARE = 0.98;
 
     private var _line as RouteLine;
 
@@ -12,11 +13,11 @@ class DirectionHints {
         _line = line;
     }
 
-    function draw(painter as MapPainter, along as Float, taken as Array<Float>, metresPerPixel as Float) as Void {
+    function draw(painter as MapPainter, along as Float, taken as Array<Float>, metresPerPixel as Float, bold as Boolean) as Void {
         var half = HALF_PIXELS * metresPerPixel;
         var places = pick(along, taken, metresPerPixel);
         for (var i = 0; i < places.size(); i++) {
-            painter.drawDirectionHint(_line.pointAt(places[i] - half), _line.pointAt(places[i] + half));
+            painter.drawDirectionHint(_line.pointAt(places[i] - half), _line.pointAt(places[i] + half), bold);
         }
     }
 
@@ -30,12 +31,21 @@ class DirectionHints {
         for (var i = first; i < first + MOST_HINTS && i * step < _line.length; i++) {
             var place = i * step;
             var point = _line.pointAt(place);
-            if (isClear(point, busy, clear)) {
+            if (isClear(point, busy, clear) && isStraight(place, HALF_PIXELS * metresPerPixel)) {
                 places.add(place);
                 busy.addAll(point);
             }
         }
         return places;
+    }
+
+    private function isStraight(place as Float, half as Float) as Boolean {
+        var tail = _line.pointAt(place - half);
+        var tip = _line.pointAt(place + half);
+        var dx = tip[0] - tail[0];
+        var dy = tip[1] - tail[1];
+        var least = 2 * half * STRAIGHT_SHARE;
+        return dx * dx + dy * dy > least * least;
     }
 
     private function isClear(point as Array<Float>, busy as Array<Float>, clear as Float) as Boolean {

@@ -333,7 +333,7 @@ class MapView extends WatchUi.View {
         if (_follower.hasTurn()) {
             taken.addAll(_arrow.draw(painter, _follower.turnIndex, 1 / scale));
         }
-        _hints.draw(painter, _follower.match.along, taken, 1 / scale);
+        _hints.draw(painter, _follower.match.along, taken, 1 / scale, bold);
         painter.drawDestination(route);
         _icons.pick(_motion.x, _motion.y, scale, !bold, taken);
     }

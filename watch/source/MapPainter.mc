@@ -5,6 +5,8 @@ import Toybox.Math;
 class MapPainter {
     private const BOUNDS_LENGTH = 4;
     private const ARROW_HEAD = 14 * Layout.SCALE;
+    private const HINT_LENGTH = 1.3;
+    private const HINT_WIDTH = 0.8;
     private const DASH = 7 * Layout.SCALE;
     private const DASH_STEP = 12 * Layout.SCALE;
     private const MAX_DASHES = 500;
@@ -106,7 +108,7 @@ class MapPainter {
     }
 
     function drawRoute(line as RouteLine, walked as Float, bold as Boolean) as Void {
-        var width = scaled(bold ? 7 : 5);
+        var width = routeWidth(bold);
         _dc.setPenWidth(width);
         var route = line.points;
         var here = line.findSegment(walked);
@@ -158,26 +160,30 @@ class MapPainter {
         }
     }
 
-    function drawDirectionHint(tail as Array<Float>, tip as Array<Float>) as Void {
+    function drawDirectionHint(tail as Array<Float>, tip as Array<Float>, bold as Boolean) as Void {
         var x = screenX((tail[0] + tip[0]) / 2, (tail[1] + tip[1]) / 2);
         var y = screenY((tail[0] + tip[0]) / 2, (tail[1] + tip[1]) / 2);
         var dx = screenX(tip[0], tip[1]) - screenX(tail[0], tail[1]);
         var dy = screenY(tip[0], tip[1]) - screenY(tail[0], tail[1]);
         var length = Math.sqrt(dx * dx + dy * dy).toFloat();
-        if (length > 0) {
-            fillHint(x, y, dx / length, dy / length, Theme.background, scaled(12));
-            fillHint(x, y, dx / length, dy / length, Theme.route, scaled(8));
+        if (length == 0) {
+            return;
         }
+        var width = routeWidth(bold);
+        var alongX = dx / length * width * HINT_LENGTH / 2;
+        var alongY = dy / length * width * HINT_LENGTH / 2;
+        var acrossX = dy / length * width * HINT_WIDTH / 2;
+        var acrossY = -dx / length * width * HINT_WIDTH / 2;
+        _dc.setColor(Theme.background, Graphics.COLOR_TRANSPARENT);
+        _dc.fillPolygon([
+            [x + alongX, y + alongY],
+            [x - alongX + acrossX, y - alongY + acrossY],
+            [x - alongX - acrossX, y - alongY - acrossY]
+        ] as Array<Point2D>);
     }
 
-    private function fillHint(x as Float, y as Float, ux as Float, uy as Float, colour as ColorType, size as Number) as Void {
-        _dc.setColor(colour, Graphics.COLOR_TRANSPARENT);
-        _dc.fillPolygon([
-            [x + ux * size, y + uy * size],
-            [x - (ux + uy) * size, y - (uy - ux) * size],
-            [x - ux * size / 2, y - uy * size / 2],
-            [x - (ux - uy) * size, y - (uy + ux) * size]
-        ] as Array<Point2D>);
+    private function routeWidth(bold as Boolean) as Number {
+        return scaled(bold ? 7 : 5);
     }
 
     function drawTurnArrow(line as Array<Float>) as Void {
