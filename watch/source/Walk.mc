@@ -51,7 +51,7 @@ class Walk {
         }
         var metres = _pack.toMetres(position.toDegrees() as Array<Double>);
         alert(_follower.update(metres[0], metres[1]));
-        view.moveTo(metres[0], metres[1], info.heading);
+        view.moveTo(metres[0], metres[1], info.heading, info.speed);
     }
 
     private function stop() as Void {

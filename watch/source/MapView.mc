@@ -32,7 +32,7 @@ class MapView extends WatchUi.View {
     private var _pixels as Float;
     private var _shown as Boolean = false;
     private var _centred as Boolean = false;
-    private var _course as Float = 0.0;
+    private var _course as Course = new Course();
     private var _spinning as Boolean = false;
     private var _resting as Boolean = false;
     private var _calmChecks as Number = 0;
@@ -79,8 +79,8 @@ class MapView extends WatchUi.View {
         return isSmall ? Layout.MAP_CENTRE_SMALL_CANVAS : Layout.MAP_CENTRE;
     }
 
-    function moveTo(x as Float, y as Float, heading as Float?) as Void {
-        _course = heading != null ? heading : _course;
+    function moveTo(x as Float, y as Float, heading as Float?, speed as Float?) as Void {
+        _course.update(heading, speed);
         _motion.moveTo(x, y);
         if (!_spinning || !_located) {
             settle();
@@ -92,6 +92,7 @@ class MapView extends WatchUi.View {
 
     function loseFix() as Void {
         _goodFix = false;
+        _course.lose();
         refresh();
     }
 
@@ -184,11 +185,11 @@ class MapView extends WatchUi.View {
 
     private function findHeading() as Float {
         var compass = needsCompass() ? Sensor.getInfo().heading : null;
-        return compass != null ? compass : _course;
+        return compass != null ? compass : _course.heading;
     }
 
     private function needsCompass() as Boolean {
-        return _canvas != null && _page == 0 && System.getDisplayMode() != System.DISPLAY_MODE_OFF;
+        return _canvas != null && _page == 0 && !_course.isSteady() && System.getDisplayMode() != System.DISPLAY_MODE_OFF;
     }
 
     function refreshData() as Void {
