@@ -77,9 +77,9 @@ class MapPainter {
 
     private function drawContours(pack as RoutePack, bold as Boolean) as Void {
         if (bold) {
-            drawLayer(pack.contours, CONTOUR_COLOUR, 1, false);
+            drawLayer(pack.contours, CONTOUR_COLOUR, 2, false);
         }
-        drawLayer(pack.mainContours, MAIN_CONTOUR_COLOUR, bold ? 2 : 1, false);
+        drawLayer(pack.mainContours, MAIN_CONTOUR_COLOUR, bold ? 3 : 2, false);
     }
 
     private function drawCliffs(cliffs as Layer, ticked as Boolean) as Void {

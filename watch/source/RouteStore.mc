@@ -19,6 +19,7 @@ class RouteStore {
     var saved as SavedRoutes = new SavedRoutes();
     var available as Array<RouteSummary> = [] as Array<RouteSummary>;
     var progress as Number = 0;
+    var isDownloading as Boolean = false;
     private var _id as String = "";
     private var _unreported as Boolean = true;
     private var _reportTries as Number = 0;
@@ -73,6 +74,7 @@ class RouteStore {
         _tries = 0;
         _partial = {} as PackData;
         progress = 0;
+        isDownloading = true;
         requestPart();
     }
 
@@ -112,6 +114,7 @@ class RouteStore {
             }
         }
         _partial = {} as PackData;
+        isDownloading = false;
         finish(status);
     }
 
