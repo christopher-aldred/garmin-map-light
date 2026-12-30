@@ -27,6 +27,8 @@ class RouteFollower {
     private const OFF_METRES = 35;
     private const BACK_ON_METRES = 20;
     private const OFF_FIXES = 3;
+    private const FAR_METRES = 150;
+    private const FAR_FIXES = 4;
     private const LOOK_BACK = 50;
     private const LOOK_AHEAD = 100;
     private const TURN_FIELDS = 3;
@@ -45,6 +47,7 @@ class RouteFollower {
     private var _nearest as RouteMatch = new RouteMatch();
     private var _likeliest as RouteMatch = new RouteMatch();
     private var _strayFixes as Number = 0;
+    private var _farFixes as Number = FAR_FIXES;
     private var _soonAlerted as Number = -1;
     private var _nowAlerted as Number = -1;
 
@@ -57,6 +60,12 @@ class RouteFollower {
         if (onRoute) {
             return follow(x, y);
         }
+        match.off = distance(x - match.x, y - match.y);
+        if (match.off > FAR_METRES && _farFixes < FAR_FIXES) {
+            _farFixes++;
+            return EVENT_NONE;
+        }
+        _farFixes = 0;
         return rejoin(x, y);
     }
 
@@ -219,9 +228,11 @@ class RouteFollower {
         found.x = points[end - 2] + share * (points[end] - points[end - 2]);
         found.y = points[end - 1] + share * (points[end + 1] - points[end - 1]);
         found.along = line.startOf(end) + share * line.lengthOf(end);
-        var dx = x - found.x;
-        var dy = y - found.y;
-        found.off = Math.sqrt(dx * dx + dy * dy).toFloat();
+        found.off = distance(x - found.x, y - found.y);
         return found;
+    }
+
+    private function distance(dx as Float, dy as Float) as Float {
+        return Math.sqrt(dx * dx + dy * dy).toFloat();
     }
 }

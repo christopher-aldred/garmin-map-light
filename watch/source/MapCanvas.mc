@@ -9,6 +9,7 @@ class MapCanvas {
     private var _y as Float = 0.0;
     private var _scale as Float = 0.0;
     private var _turn as Number = 0;
+    private var _transform as Graphics.AffineTransform = new Graphics.AffineTransform();
 
     function initialize() {
         var options = {:width => Layout.CANVAS_SIZE, :height => Layout.CANVAS_SIZE};
@@ -34,11 +35,10 @@ class MapCanvas {
     }
 
     function draw(dc as Dc, centreX as Number, centreY as Number, x as Float, y as Float, heading as Float) as Void {
-        var transform = new Graphics.AffineTransform();
-        transform.rotate(-heading);
-        transform.translate(-MIDDLE - (x - _x) * _scale, -MIDDLE + (y - _y) * _scale);
+        _transform.setToRotation(-heading);
+        _transform.translate(-MIDDLE - (x - _x) * _scale, -MIDDLE + (y - _y) * _scale);
         dc.drawBitmap2(centreX, centreY, _bitmap, {
-            :transform => transform,
+            :transform => _transform,
             :filterMode => Graphics.FILTER_MODE_BILINEAR
         });
     }

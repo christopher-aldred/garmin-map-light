@@ -64,3 +64,18 @@ function addEvent(events as Array<RouteEvent>, event as RouteEvent) as Void {
         events.add(event);
     }
 }
+
+(:test)
+function searchesTheWholeRouteEveryFifthFixWhenFarAway(logger as Logger) as Boolean {
+    var follower = new RouteFollower([0, 0, 0, 1000] as Line, [] as Line);
+    follower.update(500.0, 100.0);
+    for (var i = 1; i <= 4; i++) {
+        follower.update(400.0, 100.0 + i * 100);
+        Test.assertEqual(follower.match.y, 100.0);
+        Test.assert(follower.match.off >= 400);
+    }
+    follower.update(400.0, 600.0);
+    Test.assertEqual(follower.match.y, 600.0);
+    Test.assertEqual(follower.match.off, 400.0);
+    return true;
+}

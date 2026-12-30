@@ -8,10 +8,10 @@ function turnsTheShortWayPastNorth(logger as Logger) as Boolean {
     motion.turnTo(3.0);
     motion.finish();
     motion.turnTo(-3.0);
-    motion.step();
+    motion.step(1);
     Test.assert(motion.heading > 3.0);
     for (var i = 0; i < 80; i++) {
-        motion.step();
+        motion.step(1);
     }
     Test.assert(Math.cos(motion.heading + 3.0) > 0.9999);
     return true;
@@ -21,9 +21,39 @@ function turnsTheShortWayPastNorth(logger as Logger) as Boolean {
 function glidesToTheNextFix(logger as Logger) as Boolean {
     var motion = new Motion();
     motion.moveTo(10.0, -20.0);
-    motion.step();
+    motion.step(1);
     Test.assert(motion.x > 0 && motion.x < 10 && motion.y < 0 && motion.y > -20);
     motion.finish();
     Test.assert(motion.x == 10 && motion.y == -20);
+    return true;
+}
+
+(:test)
+function takesThreeBeatsAtOnceLikeThreeSingleOnes(logger as Logger) as Boolean {
+    var single = new Motion();
+    var triple = new Motion();
+    single.turnTo(1.0);
+    triple.turnTo(1.0);
+    for (var i = 0; i < 3; i++) {
+        single.step(1);
+    }
+    triple.step(3);
+    Test.assert((single.heading - triple.heading).abs() < 0.0001);
+    return true;
+}
+
+(:test)
+function isBusyOnlyWhileTurningOrMovingFast(logger as Logger) as Boolean {
+    var motion = new Motion();
+    motion.turnTo(1.0);
+    motion.step(1);
+    Test.assert(motion.isBusy);
+    motion.finish();
+    motion.moveTo(1.4, 0.0);
+    motion.step(1);
+    Test.assert(!motion.isBusy);
+    motion.moveTo(20.0, 0.0);
+    motion.step(1);
+    Test.assert(motion.isBusy);
     return true;
 }

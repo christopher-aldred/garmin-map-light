@@ -6,6 +6,10 @@ import Toybox.Position;
 import Toybox.Sensor;
 
 class Walk {
+    private const LOW_NOTE = 2600;
+    private const HIGH_NOTE = 3500;
+    private const NOTE_MILLIS = 150;
+
     var view as MapView;
     private var _pack as RoutePack;
     private var _follower as RouteFollower;
@@ -57,6 +61,9 @@ class Walk {
             return;
         }
         view.showMap();
+        if (Layout.BEEPS) {
+            beep(event);
+        }
         var buzz = new Attention.VibeProfile(100, 400);
         var pause = new Attention.VibeProfile(0, 200);
         if (event == EVENT_TURN_SOON || event == EVENT_BACK_ON_ROUTE) {
@@ -65,6 +72,16 @@ class Walk {
             Attention.vibrate([buzz, pause, buzz, pause, buzz] as Array<VibeProfile>);
         } else {
             Attention.vibrate([buzz, pause, buzz] as Array<VibeProfile>);
+        }
+    }
+
+    private function beep(event as RouteEvent) as Void {
+        var low = new Attention.ToneProfile(LOW_NOTE, NOTE_MILLIS);
+        if (event == EVENT_TURN_SOON) {
+            Attention.playTone({:toneProfile => [low] as Array<ToneProfile>});
+        } else if (event == EVENT_TURN_NOW) {
+            var high = new Attention.ToneProfile(HIGH_NOTE, NOTE_MILLIS);
+            Attention.playTone({:toneProfile => [low, high] as Array<ToneProfile>});
         }
     }
 }

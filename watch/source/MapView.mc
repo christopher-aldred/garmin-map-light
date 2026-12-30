@@ -11,6 +11,9 @@ class MapView extends WatchUi.View {
     private const TURN_ZOOM_WIDTH = 170;
     private const BEAT_MILLIS = 67;
     private const OFFBEAT_MILLIS = 100;
+    private const REST_MILLIS = 100;
+    private const BEATS_PER_REST = 3;
+    private const CALM_CHECKS = 30;
     private const DIM_REDRAW_MILLIS = 10000;
     private const TURN_COLOUR = 0xFFD400;
     private const OFF_ROUTE_COLOUR = 0xD9431A;
@@ -29,6 +32,8 @@ class MapView extends WatchUi.View {
     private var _shown as Boolean = false;
     private var _course as Float = 0.0;
     private var _spinning as Boolean = false;
+    private var _resting as Boolean = false;
+    private var _calmChecks as Number = 0;
     private var _located as Boolean = false;
     private var _goodFix as Boolean = false;
     private var _drawnX as Float = 0.0;
@@ -85,7 +90,11 @@ class MapView extends WatchUi.View {
         } else if (_page == 0 && hasMoved()) {
             WatchUi.requestUpdate();
         }
-        if (_shown && _canvas != null && _page == 0 && !_spinning && mode != System.DISPLAY_MODE_OFF) {
+        resumeSpinning();
+    }
+
+    private function resumeSpinning() as Void {
+        if (_shown && _canvas != null && _page == 0 && !_spinning && System.getDisplayMode() != System.DISPLAY_MODE_OFF) {
             startTimer();
         }
     }
@@ -96,9 +105,15 @@ class MapView extends WatchUi.View {
             return;
         }
         _motion.turnTo(findHeading());
-        _motion.step();
+        _motion.step(_resting ? BEATS_PER_REST : 1);
         if (_located && hasMoved()) {
             WatchUi.requestUpdate();
+        }
+        _calmChecks = _motion.isBusy ? 0 : _calmChecks + 1;
+        if (_resting && _motion.isBusy) {
+            startSpinning();
+        } else if (!_resting && _calmChecks >= CALM_CHECKS) {
+            rest();
         }
     }
 
@@ -118,10 +133,24 @@ class MapView extends WatchUi.View {
             _timer.start(method(:refreshData), 1000, true);
         } else if (_canvas != null) {
             settle();
-            _spinning = true;
-            _timer.start(method(:spin), BEAT_MILLIS, true);
-            _offbeatTimer.start(method(:startOffbeat), OFFBEAT_MILLIS, false);
+            startSpinning();
         }
+    }
+
+    private function startSpinning() as Void {
+        stop();
+        _spinning = true;
+        _resting = false;
+        _calmChecks = 0;
+        _timer.start(method(:spin), BEAT_MILLIS, true);
+        _offbeatTimer.start(method(:startOffbeat), OFFBEAT_MILLIS, false);
+    }
+
+    private function rest() as Void {
+        stop();
+        _spinning = true;
+        _resting = true;
+        _timer.start(method(:spin), REST_MILLIS, true);
     }
 
     function startOffbeat() as Void {
@@ -177,7 +206,7 @@ class MapView extends WatchUi.View {
         var dx = _motion.x - _drawnX;
         var dy = _motion.y - _drawnY;
         var metres = Layout.REDRAW_PIXELS * widthInMetres() / _pixels;
-        var turned = Math.cos(_motion.heading - _drawnHeading) < Math.cos(Layout.REDRAW_RADIANS);
+        var turned = Math.sin((_motion.heading - _drawnHeading) / 2).abs() > Layout.REDRAW_RADIANS / 2;
         return turned || dx * dx + dy * dy >= metres * metres;
     }
 
@@ -191,6 +220,7 @@ class MapView extends WatchUi.View {
     }
 
     function onUpdate(dc as Dc) as Void {
+        resumeSpinning();
         _drawnX = _motion.x;
         _drawnY = _motion.y;
         _drawnHeading = _motion.heading;
@@ -198,7 +228,9 @@ class MapView extends WatchUi.View {
         _drawnMode = System.getDisplayMode();
         _drawnAt = System.getTimer();
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.clear();
+        if (_canvas == null || _page > 0 || !_located) {
+            dc.clear();
+        }
         dc.setAntiAlias(true);
         if (_page > 0) {
             _dataScreens.draw(dc, _page - 1);
@@ -228,6 +260,7 @@ class MapView extends WatchUi.View {
         var scale = dc.getWidth().toFloat() / widthInMetres();
         var centreX = dc.getWidth() / 2;
         var centreY = _follower.onRoute ? Layout.MAP_CENTRE : Layout.MAP_CENTRE_OFF_ROUTE;
+        dc.setClip(0, Layout.BANNER_HEIGHT, dc.getWidth(), dc.getHeight() - Layout.BANNER_HEIGHT);
         var painter = new MapPainter(dc, centreX, centreY, Layout.BANNER_HEIGHT, x, y, heading, scale);
         var canvas = _canvas;
         if (canvas == null) {
@@ -242,6 +275,7 @@ class MapView extends WatchUi.View {
             painter.drawWayBack(_follower.match.x, _follower.match.y);
         }
         painter.drawPosition();
+        dc.clearClip();
     }
 
     private function paintMap(painter as MapPainter, scale as Float) as Void {
