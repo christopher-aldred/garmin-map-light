@@ -18,6 +18,19 @@
         with your phone's camera.
       </p>
       <div id="send" hidden>
+        <form id="go">
+          <label for="place">Go somewhere now</label>
+          <input
+            id="place"
+            type="search"
+            placeholder="Place, address or postcode"
+            enterkeyhint="search"
+            required
+          />
+          <button>Search</button>
+        </form>
+        <ul id="found"></ul>
+        <p class="or">or send a route for later</p>
         <form id="gpx">
           <label for="file">GPX file</label>
           <input id="file" name="file" type="file" required />
@@ -36,7 +49,11 @@
       <p id="status" role="status"></p>
       <section hidden>
         <h2>Routes for this watch</h2>
-        <ul></ul>
+        <ul id="routes"></ul>
+        <p class="hint">
+          Tap Start and choose an activity. Open Map Nav on your watch, and it
+          starts recording with directions by itself.
+        </p>
         <p>
           <b>Before you load a route:</b> make sure the Garmin Connect app is
           running in the background on your phone and mobile data is on.
@@ -64,9 +81,23 @@
         <a
           href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
           >Terrain Tiles</a
+        >, search by <a href="https://nominatim.org">Nominatim</a>, routes to
+        places by
+        <a href="https://routing.openstreetmap.de/about.html"
+          >OSRM and FOSSGIS</a
         >
       </footer>
     </main>
+    <dialog id="start" aria-labelledby="start-name">
+      <h2 id="start-name"></h2>
+      <p>Start on your watch as a</p>
+      <div class="row">
+        <button value="walk" type="button">Walk</button>
+        <button value="run" type="button">Run</button>
+        <button value="bike" type="button">Bike</button>
+      </div>
+      <button class="plain" value="" type="button">Cancel</button>
+    </dialog>
     <dialog id="drawing" aria-label="Draw a route">
       <div id="map"></div>
       <div id="tools">

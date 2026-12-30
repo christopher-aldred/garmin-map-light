@@ -38,6 +38,15 @@ class SavedRoutes {
         return new RoutePack(data);
     }
 
+    function find(id as String) as SavedRoute? {
+        for (var i = 0; i < list.size(); i++) {
+            if (id.equals(list[i]["id"] as String)) {
+                return list[i];
+            }
+        }
+        return null;
+    }
+
     function ids() as Array<String> {
         var found = [] as Array<String>;
         for (var i = 0; i < list.size(); i++) {

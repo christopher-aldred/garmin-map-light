@@ -4,19 +4,25 @@ import {
   MAX_STORED_BYTES,
   readCode,
   readRouteIds,
+  readSport,
   readStoredRoute,
   type RouteSummary,
+  type Sport,
 } from "../lib/stored-route.js";
 
 export const MAX_PER_WATCH = 10;
 const MAX_ROUTES = 1000;
 const MAX_UPLOAD_LETTERS = MAX_STORED_BYTES * 4;
 export const REQUESTS_PER_MINUTE = 120;
+export const START_MILLIS = 10 * 60_000;
 
+type Start = { sport: Sport; token: string; asked: number; sent: boolean };
 export type SavedRoute = {
   sent: number;
   loaded: boolean;
   removing?: boolean;
+  live?: boolean;
+  start?: Start;
   pack: RoutePack;
 };
 export type RouteFiles = {
@@ -54,14 +60,26 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     return count > REQUESTS_PER_MINUTE;
   };
 
+  const freshStart = ({ start }: SavedRoute) =>
+    start && now() - start.asked < START_MILLIS ? start : undefined;
+
   async function list(code: string) {
     const routes: RouteSummary[] = [];
     for (const id of await files.list(code)) {
       const saved = await files.read(code, id);
       if (!saved) continue;
-      const { sent, loaded, removing = false, pack } = saved;
-      const metres = lengthOf(pack.route);
-      routes.push({ id, name: pack.name, metres, sent, loaded, removing });
+      const { sent, loaded, removing = false, live = false, pack } = saved;
+      const start = freshStart(saved);
+      routes.push({
+        id,
+        name: pack.name,
+        metres: lengthOf(pack.route),
+        sent,
+        loaded,
+        removing,
+        live,
+        ...(start && { start: start.sent ? "sent" : "waiting" }),
+      });
     }
     return routes.sort((a, b) => b.sent - a.sent);
   }
@@ -82,11 +100,35 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     return answer(200, { onWatch });
   }
 
+  async function askToStart(code: string, id: string, request: Request) {
+    const sport = readSport(await readJson(request));
+    if (!sport) return answer(400, { error: "Choose walk, run or bike." });
+    const chosen = await files.read(code, id);
+    if (!chosen || chosen.removing)
+      return answer(404, { error: "That route was removed." });
+    for (const route of await list(code))
+      if (route.start) await change(code, route.id, { start: undefined });
+    const token = crypto.randomUUID().slice(0, 8);
+    const start = { sport, token, asked: now(), sent: false };
+    await change(code, id, { start });
+    return answer(200, {});
+  }
+
+  async function startFor(code: string, id: string) {
+    const saved = await files.read(code, id);
+    const start = saved && freshStart(saved);
+    if (!start) return null;
+    if (!start.sent)
+      await change(code, id, { start: { ...start, sent: true } });
+    return { id, sport: start.sport, token: start.token };
+  }
+
   async function matchWatch(code: string, request: Request) {
     const onWatch = readRouteIds(await readJson(request));
     if (!onWatch) return answer(400, { error: "That isn't a list of routes." });
     const routes: RouteSummary[] = [];
     const remove: string[] = [];
+    let start: Awaited<ReturnType<typeof startFor>> = null;
     for (const route of await list(code)) {
       const loaded = onWatch.includes(route.id);
       if (route.removing && loaded) remove.push(route.id);
@@ -94,9 +136,12 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
       else {
         if (loaded !== route.loaded) await change(code, route.id, { loaded });
         if (!loaded) routes.push({ ...route, loaded });
+        else if (route.start) start = await startFor(code, route.id);
       }
     }
-    return answer(200, { routes, remove });
+    const isWanted = ({ start }: RouteSummary) => Number(start === "waiting");
+    routes.sort((a, b) => isWanted(b) - isWanted(a));
+    return answer(200, { routes, remove, ...(start && { start }) });
   }
 
   async function add(code: string, request: Request) {
@@ -111,6 +156,10 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     }
     const pack = readStoredRoute(body);
     if (!pack) return answer(400, { error: "That isn't a route." });
+    const live = new URL(request.url).searchParams.has("live");
+    if (live)
+      for (const route of await list(code))
+        if (route.live && !route.removing) await remove(code, route.id);
     const kept = (await list(code)).filter(({ removing }) => !removing);
     if (kept.length >= MAX_PER_WATCH)
       return answer(409, {
@@ -119,7 +168,8 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
     if ((await files.count()) >= MAX_ROUTES)
       return answer(507, { error: "The site is full." });
     const id = crypto.randomUUID().slice(0, 8);
-    await files.write(code, id, { sent: now(), loaded: false, pack });
+    const saved = { sent: now(), loaded: false, pack, ...(live && { live }) };
+    await files.write(code, id, saved);
     return answer(200, { id });
   }
 
@@ -160,6 +210,7 @@ export function makeRouteApi(files: RouteFiles, now = Date.now) {
         const part = Number(asked.get("part") ?? NaN);
         return load(code, id, part, asked.has("relief"));
       }
+      if (request.method === "POST") return askToStart(code, id, request);
       if (request.method === "DELETE") return remove(code, id);
     } else if (id === "watch" && request.method === "POST") {
       return matchWatch(code, request);

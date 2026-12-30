@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Attention;
 import Toybox.Communications;
 import Toybox.Cryptography;
 import Toybox.Lang;
@@ -15,6 +16,7 @@ class RouteStore {
     private const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const CODE_LENGTH = 8;
     private const CODE_KEY = "code";
+    private const STARTED_KEY = "started";
     private const MOST_TRIES = 4;
 
     var code as String;
@@ -25,6 +27,7 @@ class RouteStore {
     var isDownloading as Boolean = false;
     var isFull as Boolean = false;
     private var _available as Array<RouteSummary> = [] as Array<RouteSummary>;
+    private var _start as Dictionary<String, String>?;
     private var _described as Number = -1;
     private var _screen as RouteScreen?;
     private var _timer as Timer.Timer = new Timer.Timer();
@@ -119,6 +122,7 @@ class RouteStore {
         }
         if (status == 200 && data instanceof Dictionary) {
             _available = data["routes"] as Array<RouteSummary>;
+            _start = data["start"] as Dictionary<String, String>?;
             var toRemove = data["remove"] as Array<String>;
             if (toRemove.size() > 0) {
                 removeAll(toRemove);
@@ -147,6 +151,9 @@ class RouteStore {
             describeAvailable();
         }
         _lostPhone = false;
+        if (startAsked()) {
+            return;
+        }
         if (onOffer != null) {
             onOffer.invoke(_available);
         } else {
@@ -154,11 +161,31 @@ class RouteStore {
         }
     }
 
+    private function startAsked() as Boolean {
+        var start = _start;
+        _start = null;
+        if (start == null) {
+            return false;
+        }
+        var token = start["token"] as String;
+        if (token.equals(Application.Storage.getValue(STARTED_KEY) as String?)) {
+            return false;
+        }
+        var route = saved.find(start["id"] as String);
+        if (route == null) {
+            return false;
+        }
+        Application.Storage.setValue(STARTED_KEY, token);
+        Attention.vibrate([new Attention.VibeProfile(100, 500)] as Array<Attention.VibeProfile>);
+        return WalkStarter.start(self, route, WalkStarter.findSport(start["sport"] as String));
+    }
+
     private function loadNext() as Void {
         var onWatch = saved.ids();
         for (var i = 0; i < _available.size(); i++) {
             var id = _available[i]["id"] as String;
-            if (onWatch.indexOf(id) < 0 && !saved.isDeclined(id)) {
+            var isWanted = "waiting".equals(_available[i]["start"] as String?) && !isFull;
+            if (onWatch.indexOf(id) < 0 && (isWanted || !saved.isDeclined(id))) {
                 load(id);
                 return;
             }

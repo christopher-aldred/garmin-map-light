@@ -3,6 +3,7 @@ import {
   makeRouteApi,
   MAX_PER_WATCH,
   REQUESTS_PER_MINUTE,
+  START_MILLIS,
   type SavedRoute,
 } from "../server/routes.js";
 
@@ -200,4 +201,59 @@ it("hands over contours and cliffs only to a watch that asks", async () => {
   expect(refused.status).toBe(400);
   const broken = JSON.stringify({ ...pack, relief: { contours: [["x"]] } });
   expect((await call("POST", "ABCDEFGH", undefined, broken)).status).toBe(400);
+});
+
+const askToStart = (id: string, sport = "walk") =>
+  call("POST", "ABCDEFGH", id, JSON.stringify({ sport }));
+const sendLive = async (name: string) => {
+  const body = JSON.stringify({ ...pack, name });
+  const request = new Request("https://site.test/?live", {
+    method: "POST",
+    body,
+  });
+  return (await (await api(request, "caller", "ABCDEFGH")).json()).id;
+};
+
+it("starts a route once the watch has it, and says so", async () => {
+  const other = await send("Other");
+  const id = await send("Loop");
+  await send("Newest");
+  expect((await askToStart(id, "bike")).status).toBe(200);
+  const first = await matchWatch(other);
+  expect(first.start).toBeUndefined();
+  expect(first.routes[0]).toMatchObject({ id, start: "waiting" });
+  const { start } = await matchWatch(other, id);
+  expect(start).toMatchObject({ id, sport: "bike" });
+  expect((await matchWatch(other, id)).start).toEqual(start);
+  const listed = (await routes()).find(
+    (route: { id: string }) => route.id === id,
+  );
+  expect(listed.start).toBe("sent");
+});
+
+it("starts only the last route asked for, and not long afterwards", async () => {
+  const [first, second] = [await send("First"), await send("Second")];
+  await askToStart(first);
+  await askToStart(second, "run");
+  expect((await matchWatch(first, second)).start.id).toBe(second);
+  time += START_MILLIS;
+  expect((await matchWatch(first, second)).start).toBeUndefined();
+});
+
+it("refuses to start an unknown sport or a removed route", async () => {
+  const id = await send("Loop");
+  expect((await askToStart(id, "swim")).status).toBe(400);
+  await matchWatch(id);
+  await call("DELETE", "ABCDEFGH", id);
+  expect((await askToStart(id)).status).toBe(404);
+});
+
+it("keeps only the last searched route, and all the others", async () => {
+  const kept = await send("Kept");
+  const old = await sendLive("Pub");
+  await matchWatch(kept, old);
+  const latest = await sendLive("Station");
+  const found = await matchWatch(kept, old);
+  expect(found.remove).toEqual([old]);
+  expect(found.routes.map(({ id }: { id: string }) => id)).toEqual([latest]);
 });

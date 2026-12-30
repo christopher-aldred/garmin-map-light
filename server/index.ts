@@ -33,7 +33,7 @@ const api = makeRouteApi({
 
 const security = {
   "Content-Security-Policy":
-    "default-src 'none'; script-src 'self' https://unpkg.com/leaflet@1.9.4/; style-src 'self' https://unpkg.com/leaflet@1.9.4/; connect-src 'self' https://api.openstreetmap.org https://s3.amazonaws.com/elevation-tiles-prod/; img-src 'self' data: https://tile.openstreetmap.org; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self' https://unpkg.com/leaflet@1.9.4/; style-src 'self' https://unpkg.com/leaflet@1.9.4/; connect-src 'self' https://api.openstreetmap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://s3.amazonaws.com/elevation-tiles-prod/; img-src 'self' data: https://tile.openstreetmap.org; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "X-Content-Type-Options": "nosniff",
   "X-Robots-Tag": "noindex",

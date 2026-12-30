@@ -68,6 +68,15 @@ export function readStoredRoute(value: unknown): RoutePack | null {
   };
 }
 
+export const SPORTS = ["walk", "run", "bike"] as const;
+export type Sport = (typeof SPORTS)[number];
+
+export function readSport(value: unknown): Sport | null {
+  if (typeof value !== "object" || value === null || !("sport" in value))
+    return null;
+  return SPORTS.find((sport) => sport === value.sport) ?? null;
+}
+
 export type RouteSummary = {
   id: string;
   name: string;
@@ -75,6 +84,8 @@ export type RouteSummary = {
   sent: number;
   loaded: boolean;
   removing: boolean;
+  live: boolean;
+  start?: "waiting" | "sent";
 };
 
 export function readRouteIds(value: unknown): string[] | null {

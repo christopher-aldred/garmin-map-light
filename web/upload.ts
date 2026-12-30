@@ -2,7 +2,9 @@ import { cachedMap } from "./osm.js";
 import { metresClimbed } from "../lib/heights.js";
 import { loadHeights, loadRelief } from "./terrain.js";
 import { clearDrawing, drawRoute } from "./draw.js";
+import { askSport, findMe, planRoute, searchPlaces } from "./journey.js";
 import { setUpWelcome } from "./welcome.js";
+import type { Place } from "../lib/journey.js";
 import {
   lineLength,
   makeRoutePack,
@@ -11,7 +13,11 @@ import {
   routeName,
   type LatLon,
 } from "../lib/route-pack.js";
-import { readCode, type RouteSummary } from "../lib/stored-route.js";
+import {
+  readCode,
+  type RouteSummary,
+  type Sport,
+} from "../lib/stored-route.js";
 
 const CODE_KEY = "watch-code";
 const REFRESH_MILLIS = 10_000;
@@ -27,7 +33,10 @@ const nameInput = find<HTMLInputElement>("#name");
 const drawButton = find<HTMLButtonElement>("#draw");
 const aside = find("aside");
 const section = find("section");
-const list = find("ul");
+const list = find("#routes");
+const goForm = find<HTMLFormElement>("#go");
+const placeInput = find<HTMLInputElement>("#place");
+const foundList = find("#found");
 
 let code: string | null = null;
 let drawn: LatLon[] = [];
@@ -36,7 +45,9 @@ const say = (text: string) => {
   find("#status").textContent = text;
 };
 
-function whereIs({ loaded, removing }: RouteSummary) {
+function whereIs({ loaded, removing, start }: RouteSummary) {
+  if (start === "waiting") return "starts when you open Map Nav";
+  if (start === "sent") return "started on your watch";
   if (removing) return "leaves your watch when you next open Map Nav";
   return loaded ? "on your watch" : "not on your watch";
 }
@@ -51,14 +62,64 @@ function describe(route: RouteSummary) {
   return `${length}, sent ${day}, ${whereIs(route)}`;
 }
 
-function routeItem(route: RouteSummary) {
+function describedItem(title: string, about: string) {
   const item = document.createElement("li");
   const text = document.createElement("div");
   const name = document.createElement("strong");
   const detail = document.createElement("span");
+  name.textContent = title;
+  detail.textContent = about;
+  text.append(name, detail);
+  item.append(text);
+  return item;
+}
+
+function startButton(name: string, start: (sport: Sport) => Promise<void>) {
+  const button = document.createElement("button");
+  button.textContent = "Start";
+  button.ariaLabel = `Start ${name}`;
+  button.addEventListener("click", async () => {
+    const sport = await askSport(name);
+    if (sport) await showWork(button, () => start(sport));
+  });
+  return button;
+}
+
+async function startOnWatch(id: string, name: string, sport: Sport) {
+  const response = await fetch(`/api/routes/${code}/${id}`, {
+    method: "POST",
+    body: JSON.stringify({ sport }),
+  });
+  if (!response.ok) throw new Error((await response.json()).error);
+  await showRoutes();
+  say(
+    `Open Map Nav on your watch, near your phone. ${name} starts by itself within about 10 seconds.`,
+  );
+}
+
+function placeItem(place: Place, here: LatLon) {
+  const { name, detail, at } = place;
+  const item = describedItem(name, detail);
+  item.append(
+    startButton(name, async (sport) => {
+      say("Finding the way…");
+      const points = await planRoute(here, at, sport);
+      const id = await send(name, points, true);
+      foundList.replaceChildren();
+      goForm.reset();
+      await startOnWatch(id, name, sport);
+    }),
+  );
+  return item;
+}
+
+function routeItem(route: RouteSummary) {
+  const item = describedItem(route.name, describe(route));
   const remove = document.createElement("button");
-  name.textContent = route.name;
-  detail.textContent = describe(route);
+  const start = startButton(route.name, (sport) =>
+    startOnWatch(route.id, route.name, sport),
+  );
+  start.hidden = route.removing;
   remove.textContent = "Remove";
   remove.hidden = route.removing;
   remove.ariaLabel = `Remove ${route.name}`;
@@ -78,8 +139,7 @@ function routeItem(route: RouteSummary) {
     );
     await showRoutes();
   });
-  text.append(name, detail);
-  item.append(text, remove);
+  item.append(start, remove);
   return item;
 }
 
@@ -96,7 +156,7 @@ async function showRoutes() {
   list.replaceChildren(...routes.map(routeItem));
 }
 
-async function send(name: string, points: LatLon[]) {
+async function send(name: string, points: LatLon[], live = false) {
   say("Getting the map…");
   const [elements, heights] = await Promise.all([
     cachedMap(points, MARGIN),
@@ -110,11 +170,12 @@ async function send(name: string, points: LatLon[]) {
   );
   const relief = await loadRelief(points, elements);
   say("Sending…");
-  const response = await fetch(`/api/routes/${code}`, {
+  const response = await fetch(`/api/routes/${code}${live ? "?live" : ""}`, {
     method: "POST",
     body: JSON.stringify({ ...pack, relief }),
   });
-  if (!response.ok) throw new Error((await response.json()).error);
+  const { id, error } = await response.json();
+  if (!response.ok) throw new Error(error);
   await showRoutes();
   const turns = pack.turns.length / 3;
   const climb = heights.length
@@ -123,13 +184,17 @@ async function send(name: string, points: LatLon[]) {
   say(
     `${pack.name} is ready, with ${turns} ${turns === 1 ? "turn" : "turns"}${climb} Open Map Nav on your watch and it loads by itself.`,
   );
+  return id as string;
 }
 
-async function sendFrom(form: HTMLFormElement, work: () => Promise<void>) {
-  const button = form.querySelector("button");
+async function showWork(
+  button: HTMLButtonElement | null,
+  work: () => Promise<void>,
+) {
   const status = find("#status");
   if (button) button.disabled = true;
   status.ariaBusy = "true";
+  status.scrollIntoView({ block: "nearest", behavior: "smooth" });
   try {
     await work();
   } catch (error) {
@@ -219,11 +284,24 @@ setUpWelcome(find<HTMLDialogElement>("#welcome"), find("#how"));
 drawButton.addEventListener("click", draw);
 find("#edit").addEventListener("click", draw);
 
+goForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void showWork(goForm.querySelector("button"), async () => {
+    foundList.replaceChildren();
+    say("Finding you…");
+    const here = await findMe();
+    say("Searching…");
+    const places = await searchPlaces(placeInput.value.trim(), here);
+    foundList.replaceChildren(...places.map((place) => placeItem(place, here)));
+    say("");
+  });
+});
+
 gpxForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const file = fileInput.files?.[0];
   if (!file) return;
-  void sendFrom(gpxForm, async () => {
+  void showWork(gpxForm.querySelector("button"), async () => {
     say("Reading the route…");
     const xml = await file.text();
     const name = routeName(xml) ?? file.name.replace(/\.gpx$/i, "");
@@ -234,7 +312,7 @@ gpxForm.addEventListener("submit", (event) => {
 
 drawnForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  void sendFrom(drawnForm, async () => {
+  void showWork(drawnForm.querySelector("button"), async () => {
     await send(nameInput.value.trim(), drawn);
     drawn = [];
     clearDrawing();
