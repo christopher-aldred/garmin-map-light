@@ -11,11 +11,27 @@ class HomeView extends WatchUi.View {
 
     private var _store as RouteStore;
     private var _selected as Number = 0;
+    private var _paused as PausedState? = PausedWalk.load();
     private var _idle as Timer.Timer = new Timer.Timer();
 
     function initialize(store as RouteStore) {
         View.initialize();
         _store = store;
+        selectPaused();
+    }
+
+    private function selectPaused() as Void {
+        var routes = _store.saved.list;
+        for (var i = 0; i < routes.size(); i++) {
+            if (isPaused(routes[i])) {
+                _selected = i;
+            }
+        }
+    }
+
+    private function isPaused(route as SavedRoute) as Boolean {
+        var paused = _paused;
+        return paused != null && (route["id"] as String).equals(paused["id"] as String);
     }
 
     function onShow() as Void {
@@ -133,13 +149,19 @@ class HomeView extends WatchUi.View {
         dc.setColor(Theme.text, Graphics.COLOR_TRANSPARENT);
         Label.draw(dc, top + Layout.HOME_NAME, Graphics.FONT_SMALL, route["name"] as String);
         dc.setColor(Theme.faintText, Graphics.COLOR_TRANSPARENT);
-        Label.draw(dc, top + Layout.HOME_LENGTH, Graphics.FONT_XTINY, Distance.format((route["metres"] as Number).toFloat()));
+        Label.draw(dc, top + Layout.HOME_LENGTH, Graphics.FONT_XTINY, describe(route));
         if (!Layout.HAS_ARROW_BUTTONS) {
             var bottom = top + Layout.HOME_ROW;
             dc.setColor(Theme.line, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(2);
             dc.drawLine(30, bottom, dc.getWidth() - 30, bottom);
         }
+    }
+
+    private function describe(route as SavedRoute) as String {
+        var metres = route["metres"] as Number;
+        var paused = _paused;
+        return paused != null && isPaused(route) ? PausedWalk.describe(paused, metres) : Distance.format(metres.toFloat());
     }
 
     private function drawAction(dc as Dc, isSelected as Boolean) as Void {

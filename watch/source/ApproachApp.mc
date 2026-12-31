@@ -13,4 +13,8 @@ class ApproachApp extends Application.AppBase {
         var view = new HomeView(store);
         return [view, new HomeDelegate(view, store)];
     }
+
+    function onStop(state as Dictionary?) as Void {
+        WalkStarter.keepForLater();
+    }
 }

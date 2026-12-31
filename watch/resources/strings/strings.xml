@@ -21,6 +21,8 @@
     <string id="Light">Light mode</string>
     <string id="EndWalk">Finish?</string>
     <string id="KeepGoing">Keep going</string>
+    <string id="Resume">Resume</string>
+    <string id="ResumeLater">Resume later</string>
     <string id="SaveAndExit">Save and exit</string>
     <string id="DiscardAndExit">Discard and exit</string>
 </strings>

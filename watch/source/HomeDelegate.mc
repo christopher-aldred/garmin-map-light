@@ -68,7 +68,7 @@ class HomeDelegate extends WatchUi.BehaviorDelegate {
     private function openSelected() as Void {
         var route = _view.selected();
         if (route != null) {
-            WatchUi.pushView(ChooseSportDelegate.makeMenu(), new ChooseSportDelegate(_store, route), WatchUi.SLIDE_LEFT);
+            WatchUi.pushView(ChooseSportDelegate.makeMenu(route), new ChooseSportDelegate(_store, route), WatchUi.SLIDE_LEFT);
         } else if (_view.isOnSettings()) {
             SettingsDelegate.show();
         } else {

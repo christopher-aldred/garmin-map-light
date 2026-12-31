@@ -13,11 +13,13 @@ class DataScreens {
 
     private var _follower as RouteFollower;
     private var _showSpeed as Boolean;
+    private var _totals as WalkTotals;
     private var _profile as ElevationProfile;
 
-    function initialize(follower as RouteFollower, heights as Line, showSpeed as Boolean) {
+    function initialize(follower as RouteFollower, heights as Line, showSpeed as Boolean, totals as WalkTotals) {
         _follower = follower;
         _showSpeed = showSpeed;
+        _totals = totals;
         _profile = new ElevationProfile(heights, follower);
     }
 
@@ -40,13 +42,11 @@ class DataScreens {
     }
 
     private function drawWalk(dc as Dc, info as Activity.Info) as Void {
-        var time = info.timerTime;
-        var distance = info.elapsedDistance;
         var heartRate = info.currentHeartRate;
-        drawTop(dc, "Time", formatSeconds(time != null ? time / 1000 : 0));
-        drawField(dc, 0, 0, "Distance km", formatKilometres(distance != null ? distance : 0.0));
+        drawTop(dc, "Time", formatSeconds(_totals.millis(info) / 1000));
+        drawField(dc, 0, 0, "Distance km", formatKilometres(_totals.metres(info)));
         drawField(dc, 1, 0, _showSpeed ? "Speed km/h" : "Pace /km", formatSpeed(info.currentSpeed));
-        drawField(dc, 0, 1, _showSpeed ? "Avg km/h" : "Avg pace /km", formatSpeed(info.averageSpeed));
+        drawField(dc, 0, 1, _showSpeed ? "Avg km/h" : "Avg pace /km", formatSpeed(_totals.averageSpeed(info)));
         drawField(dc, 1, 1, "Heart rate", heartRate != null ? heartRate.toString() : NOTHING);
     }
 
@@ -56,7 +56,7 @@ class DataScreens {
         var left = NOTHING;
         var arrival = NOTHING;
         var turn = NOTHING;
-        var speed = info.averageSpeed;
+        var speed = _totals.averageSpeed(info);
         if (_follower.joined && speed != null && speed > SLOWEST) {
             var minutesLeft = Math.ceil(_follower.metresLeft() / speed / 60).toNumber();
             left = formatClock(minutesLeft);
