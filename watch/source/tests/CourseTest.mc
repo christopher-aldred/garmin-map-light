@@ -31,20 +31,47 @@ function isSteadyWalkingAcrossNorthAndSouth(logger as Logger) as Boolean {
     return true;
 }
 
+function walkAt(course as Course, kilometresAnHour as Float, fixes as Number) as Void {
+    for (var i = 0; i < fixes; i++) {
+        course.update(1.0, kilometresAnHour / 3.6);
+    }
+}
+
 (:test)
-function isNotSteadyAtTwoAndAHalfKilometresAnHourOrSlower(logger as Logger) as Boolean {
+function gpsTakesOverAboveFourKilometresAnHour(logger as Logger) as Boolean {
     var course = new Course();
-    walkStraight(course, 1.0);
-    course.update(1.0, 0.69);
+    walkAt(course, 3.9, 10);
     Test.assert(!course.isSteady());
-    for (var i = 0; i < 5; i++) {
-        course.update(1.0, 0.69);
-    }
+    walkAt(course, 4.1, 2);
     Test.assert(!course.isSteady());
-    for (var i = 0; i < 3; i++) {
-        course.update(1.0, 0.7);
-    }
+    walkAt(course, 4.1, 1);
     Test.assert(course.isSteady());
+    return true;
+}
+
+(:test)
+function gpsLetsGoBelowTwoKilometresAnHour(logger as Logger) as Boolean {
+    var course = new Course();
+    walkAt(course, 4.1, 3);
+    walkAt(course, 2.1, 10);
+    Test.assert(course.isSteady());
+    walkAt(course, 1.9, 1);
+    Test.assert(!course.isSteady() && !course.isMoving());
+    walkAt(course, 3.5, 10);
+    Test.assert(!course.isSteady());
+    return true;
+}
+
+(:test)
+function followsGpsOnASlowClimbWithoutACompass(logger as Logger) as Boolean {
+    var course = new Course();
+    course.hasCompass = false;
+    walkAt(course, 2.1, 1);
+    Test.assert(course.isMoving() && !course.isSteady());
+    walkAt(course, 2.1, 2);
+    Test.assert(course.isSteady());
+    walkAt(course, 1.9, 1);
+    Test.assert(!course.isMoving());
     return true;
 }
 
