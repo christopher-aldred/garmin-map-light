@@ -24,7 +24,7 @@ module Layout {
     ] as Array<ResourceId>;
     const CANVAS_SPARE = 20;
     const REDRAW_PIXELS = 0.5;
-    const REDRAW_RADIANS = 0.005;
+    const REDRAW_RADIANS = 0.002;
     const DOT_RIGHT = 14;
     const HOME_TOP = 48;
     const HOME_ROW = 102;

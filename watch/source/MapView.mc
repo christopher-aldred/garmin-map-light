@@ -11,8 +11,8 @@ class MapView extends WatchUi.View {
     private const TURN_ZOOM_WIDTH = 170;
     private const BEAT_MILLIS = 67;
     private const OFFBEAT_MILLIS = 100;
+    private const LEAST_TIMER_MILLIS = 50;
     private const REST_MILLIS = 100;
-    private const BEATS_PER_REST = 3;
     private const CALM_CHECKS = 30;
     private const DIM_REDRAW_MILLIS = 10000;
     private const TURN_COLOUR = 0xFFD400;
@@ -38,6 +38,9 @@ class MapView extends WatchUi.View {
     private var _usesCompass as Boolean = true;
     private var _movingHeading as Float = 0.0;
     private var _course as Course = new Course();
+    private var _beatDue as Number = 0;
+    private var _offbeatDue as Number = 0;
+    private var _steppedAt as Number = 0;
     private var _spinning as Boolean = false;
     private var _resting as Boolean = false;
     private var _calmChecks as Number = 0;
@@ -121,10 +124,14 @@ class MapView extends WatchUi.View {
             if (System.getTimer() - _drawnAt >= DIM_REDRAW_MILLIS) {
                 WatchUi.requestUpdate();
             }
-        } else if (_page == 0 && hasMoved()) {
+        } else if (_page == 0 && !isAnimating() && hasMoved()) {
             WatchUi.requestUpdate();
         }
         resumeSpinning();
+    }
+
+    private function isAnimating() as Boolean {
+        return _spinning && !_resting;
     }
 
     private function resumeSpinning() as Void {
@@ -148,7 +155,9 @@ class MapView extends WatchUi.View {
             return;
         }
         _motion.turnTo(findHeading());
-        _motion.step(_resting ? BEATS_PER_REST : 1);
+        var now = System.getTimer();
+        _motion.step(now - _steppedAt);
+        _steppedAt = now;
         if (_located && hasMoved()) {
             WatchUi.requestUpdate();
         }
@@ -194,20 +203,43 @@ class MapView extends WatchUi.View {
         _spinning = true;
         _resting = false;
         _calmChecks = 0;
-        _timer.start(method(:spin), BEAT_MILLIS, true);
-        _offbeatTimer.start(method(:startOffbeat), OFFBEAT_MILLIS, false);
+        var now = System.getTimer();
+        _steppedAt = now;
+        _beatDue = now + BEAT_MILLIS;
+        _offbeatDue = now + OFFBEAT_MILLIS;
+        _timer.start(method(:onBeat), BEAT_MILLIS, false);
+        _offbeatTimer.start(method(:onOffbeat), OFFBEAT_MILLIS, false);
     }
 
     private function rest() as Void {
         stop();
         _spinning = true;
         _resting = true;
+        _steppedAt = System.getTimer();
         _timer.start(method(:spin), REST_MILLIS, true);
     }
 
-    function startOffbeat() as Void {
-        _offbeatTimer.start(method(:spin), BEAT_MILLIS, true);
+    function onBeat() as Void {
+        _beatDue = nextBeat(_beatDue);
+        _timer.start(method(:onBeat), millisUntil(_beatDue), false);
         spin();
+    }
+
+    function onOffbeat() as Void {
+        _offbeatDue = nextBeat(_offbeatDue);
+        _offbeatTimer.start(method(:onOffbeat), millisUntil(_offbeatDue), false);
+        spin();
+    }
+
+    private function nextBeat(due as Number) as Number {
+        var late = System.getTimer() - due;
+        var missed = late > 0 ? late - late % BEAT_MILLIS : 0;
+        return due + missed + BEAT_MILLIS;
+    }
+
+    private function millisUntil(due as Number) as Number {
+        var millis = due - System.getTimer();
+        return millis > LEAST_TIMER_MILLIS ? millis : LEAST_TIMER_MILLIS;
     }
 
     private function settle() as Void {
