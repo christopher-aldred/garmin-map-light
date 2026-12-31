@@ -40,26 +40,59 @@ export type Found = {
   lon: string;
 };
 
+export type ListedBusiness = LatLon & { name: string; area: string };
+
+export const businessUrl = (text: string, { lat, lon }: LatLon) =>
+  `/api/businesses?${new URLSearchParams({ q: text, lat: String(lat), lon: String(lon) })}`;
+
 type FoundPlace = Place & { metres: number };
+
+function placeAt(
+  at: LatLon,
+  name: string,
+  area: string,
+  here: LatLon,
+): FoundPlace {
+  const metres = lineLength([here, at]);
+  const away = `${(metres / 1000).toFixed(1)} km away`;
+  return { name, detail: area ? `${away}, ${area}` : away, at, metres };
+}
 
 const readFound = (found: Found[], here: LatLon): FoundPlace[] =>
   found.map(({ name, display_name, lat, lon }) => {
-    const at = { lat: Number(lat), lon: Number(lon) };
-    const metres = lineLength([here, at]);
     const parts = display_name.split(", ");
     const title = name || parts.slice(0, 2).join(" ");
     const area = parts.slice(name ? 1 : 2, name ? 4 : 5).join(", ");
-    const away = `${(metres / 1000).toFixed(1)} km away`;
-    return {
-      name: title,
-      detail: area ? `${away}, ${area}` : away,
-      at,
-      metres,
-    };
+    return placeAt({ lat: Number(lat), lon: Number(lon) }, title, area, here);
   });
+
+const readBusinesses = (businesses: ListedBusiness[], here: LatLon) =>
+  businesses.map(({ name, area, lat, lon }) =>
+    placeAt({ lat, lon }, name, area, here),
+  );
 
 const nearestFirst = (places: FoundPlace[]) =>
   [...places].sort((a, b) => a.metres - b.metres);
+
+const plainName = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+function isBranchOf(branch: FoundPlace, place: FoundPlace) {
+  const [name, short] = [plainName(branch.name), plainName(place.name)];
+  const address = plainName(branch.detail).split(" ");
+  const isSameName =
+    name === short ||
+    (name.startsWith(`${short} `) &&
+      name
+        .slice(short.length + 1)
+        .split(" ")
+        .every((word) => address.includes(word)));
+  return isSameName && lineLength([branch.at, place.at]) < SAME_PLACE_METRES;
+}
 
 const inReach = ({ metres }: FoundPlace) => metres < FURTHEST_KM * 1000;
 
@@ -68,7 +101,8 @@ function addPlaces(listed: FoundPlace[], more: FoundPlace[], most: number) {
   for (const place of more) {
     const isListed = places.some(
       ({ name, at }) =>
-        name === place.name && lineLength([at, place.at]) < SAME_PLACE_METRES,
+        plainName(name) === plainName(place.name) &&
+        lineLength([at, place.at]) < SAME_PLACE_METRES,
     );
     if (!isListed && places.length < listed.length + most) places.push(place);
   }
@@ -78,12 +112,19 @@ function addPlaces(listed: FoundPlace[], more: FoundPlace[], most: number) {
 export function readPlaces(
   near: Found[],
   wide: Found[],
+  businesses: ListedBusiness[],
   here: LatLon,
 ): Place[] {
-  const closest = nearestFirst(readFound(near, here));
+  const mapped = readFound(near, here);
+  const others = readFound(wide, here).filter(inReach);
+  const extra = readBusinesses(businesses, here).filter(
+    (business) =>
+      inReach(business) &&
+      ![...mapped, ...others].some((place) => isBranchOf(business, place)),
+  );
+  const closest = nearestFirst([...mapped, ...extra]);
   const listed = addPlaces([], closest, MOST_NEAR);
   const most = Math.max(MOST_WIDE, MOST_NEAR - listed.length);
-  const others = readFound(wide, here).filter(inReach);
   return nearestFirst(addPlaces(listed, others, most));
 }
 

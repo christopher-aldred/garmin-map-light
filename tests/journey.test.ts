@@ -18,7 +18,7 @@ const found = (name: string, kmNorth: number) => ({
 const listed = (
   near: ReturnType<typeof found>[],
   wide: ReturnType<typeof found>[],
-) => readPlaces(near, wide, here).map(({ name }) => name);
+) => readPlaces(near, wide, [], here).map(({ name }) => name);
 
 it("searches close to you, then further out", () => {
   const near = new URL(nearUrl("St Mary's & All", here)).searchParams;
@@ -69,6 +69,7 @@ it("names places, and addresses without a name", () => {
       { ...at, name: "", display_name: "12, High Street, Sheffield, UK" },
     ],
     [],
+    [],
     here,
   );
   expect(places.map(({ name }) => name)).toEqual([
@@ -102,4 +103,45 @@ it("reads the route, or says why there isn't one", () => {
     "already there",
   );
   expect(() => readRoute({ code: "NoRoute" })).toThrow("no way there");
+});
+
+it("mixes businesses in with the other places, nearest first", () => {
+  const shop = (name: string, kmNorth: number) => ({
+    name,
+    area: "High Street, Sheffield",
+    lat: here.lat + kmNorth / 111.195,
+    lon: here.lon,
+  });
+  const places = readPlaces(
+    [found("Boots", 1), found("Boots Lane", 3)],
+    [],
+    [shop("Boots", 1), shop("Boots Opticians", 2), shop("Boots", 150)],
+    here,
+  );
+  expect(places.map(({ name }) => name)).toEqual([
+    "Boots",
+    "Boots Opticians",
+    "Boots Lane",
+  ]);
+  expect(places[1].detail).toBe("2.0 km away, High Street, Sheffield");
+});
+
+it("lists a branch once when both searches know it", () => {
+  const shop = (name: string, area: string) => ({
+    name,
+    area,
+    lat: here.lat + 1 / 111.195,
+    lon: here.lon,
+  });
+  const places = readPlaces(
+    [found("Screwfix", 1)],
+    [],
+    [
+      shop("SCREWFIX", ""),
+      shop("Screwfix Sheffield - Mill Road", "Mill Road, Sheffield"),
+      shop("Screwfix Cafe", "Mill Road, Sheffield"),
+    ],
+    here,
+  );
+  expect(places.map(({ name }) => name)).toEqual(["Screwfix", "Screwfix Cafe"]);
 });

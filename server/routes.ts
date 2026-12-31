@@ -1,3 +1,4 @@
+import { makeLimit } from "./limit.js";
 import type { RoutePack } from "../lib/route-pack.js";
 import { splitRoute } from "../lib/route-parts.js";
 import { routeShape } from "../lib/route-shape.js";
@@ -50,18 +51,8 @@ function lengthOf(route: number[]) {
 }
 
 export function makeRouteApi(files: RouteFiles, now = Date.now) {
-  let minute = 0;
-  const requests = new Map<string, number>();
+  const isTooFast = makeLimit(REQUESTS_PER_MINUTE, now);
   const mountaineers = new Set<string>();
-
-  const isTooFast = (caller: string) => {
-    const current = Math.floor(now() / 60_000);
-    if (current !== minute) requests.clear();
-    minute = current;
-    const count = (requests.get(caller) ?? 0) + 1;
-    requests.set(caller, count);
-    return count > REQUESTS_PER_MINUTE;
-  };
 
   const freshStart = ({ start }: SavedRoute) =>
     start && now() - start.asked < START_MILLIS ? start : undefined;

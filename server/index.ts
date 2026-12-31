@@ -1,4 +1,6 @@
 import { mkdir, readdir, rename, rm } from "node:fs/promises";
+import { makeBusinessSearch } from "./business-search.js";
+import { openBusinesses } from "./businesses.js";
 import { makeIcon } from "./icon.js";
 import { makeRouteApi } from "./routes.js";
 
@@ -30,6 +32,10 @@ const api = makeRouteApi({
   remove: (code, id) => rm(fileFor(code, id), { force: true }),
   count: async () => (await readdir(folder)).length,
 });
+
+const searchBusinesses = makeBusinessSearch(
+  await openBusinesses(Bun.env.BUSINESS_FOLDER ?? "/data"),
+);
 
 const security = {
   "Content-Security-Policy":
@@ -64,6 +70,8 @@ Bun.serve({
     "/icon-512.png": icon(512),
     "/share": () => Response.redirect("/?shared=none", 303),
     "/health": () => new Response("ok"),
+    "/api/businesses": (request, server) =>
+      searchBusinesses(request, callerOf(request, server)),
     "/api/routes/:code": (request, server) =>
       api(request, callerOf(request, server), request.params.code),
     "/api/routes/:code/:id": (request, server) =>

@@ -1,11 +1,13 @@
 import {
   FURTHEST_KM,
+  businessUrl,
   nearUrl,
   readPlaces,
   readRoute,
   routeUrl,
   wideUrl,
   type Found,
+  type ListedBusiness,
   type Place,
   type RouteAnswer,
 } from "../lib/journey.js";
@@ -27,27 +29,30 @@ const SEARCH_GAP_MILLIS = 1000;
 const pause = () =>
   new Promise((resolve) => setTimeout(resolve, SEARCH_GAP_MILLIS));
 
-async function search(url: string): Promise<Found[] | null> {
+async function search<Listed>(url: string): Promise<Listed[] | null> {
   const response = await fetch(url).catch(() => null);
   return response?.ok ? response.json() : null;
 }
 
 async function searchTwice(url: string) {
-  const found = await search(url);
+  const found = await search<Found>(url);
   if (found) return found;
   await pause();
-  return search(url);
+  return search<Found>(url);
 }
 
 export async function searchPlaces(
   text: string,
   here: LatLon,
 ): Promise<Place[]> {
+  const askedBusinesses = search<ListedBusiness>(businessUrl(text, here));
   const near = await searchTwice(nearUrl(text, here));
   await pause();
   const wide = await searchTwice(wideUrl(text, here));
-  if (!near && !wide) throw new Error("The search isn't answering. Try again.");
-  const places = readPlaces(near ?? [], wide ?? [], here);
+  const businesses = await askedBusinesses;
+  if (!near && !wide && !businesses?.length)
+    throw new Error("The search isn't answering. Try again.");
+  const places = readPlaces(near ?? [], wide ?? [], businesses ?? [], here);
   if (!places.length)
     throw new Error(`Nothing found for "${text}" within ${FURTHEST_KM} km.`);
   return places;
