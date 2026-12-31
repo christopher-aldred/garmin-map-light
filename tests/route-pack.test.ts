@@ -4,7 +4,9 @@ import {
   countPoints,
   joinWays,
   makeRoutePack,
+  FAR_MARGIN,
   MARGIN,
+  MAX_FAR_POINTS,
   MAX_POINTS,
   MAX_POLYGON_POINTS,
   readGpx,
@@ -40,6 +42,72 @@ function mapOf(
 const path = { highway: "path" };
 const road = { highway: "residential" };
 const corner = [at(0, 0), at(0, 200), at(200, 200)];
+
+describe("far map", () => {
+  const ends = (lines: number[][] = []) =>
+    lines.flatMap((line) => [line.slice(4, 6).join(), line.slice(-2).join()]);
+  const zigzag = (from: number, to: number): [number, number][] =>
+    Array.from({ length: (to - from) / 10 + 1 }, (_, i) => [
+      from + i * 10,
+      100 + (i % 2) * 6,
+    ]);
+
+  it("carries on a road where the detailed map stops, without a gap", () => {
+    const map = mapOf({ points: zigzag(0, 1600), tags: road });
+    const { roads, far } = makeRoutePack("Walk", corner, map);
+    const near = ends(roads);
+    expect(far?.roads).toHaveLength(1);
+    expect(ends(far?.roads).some((end) => near.includes(end))).toBe(true);
+    expect(
+      countPoints({
+        ...makeRoutePack("", corner, []),
+        roads: far?.roads ?? [],
+      }),
+    ).toBeLessThan(8);
+  });
+
+  it("keeps roads and woods out to its edge, but no car parks", () => {
+    const line: [number, number][] = [
+      [500, -100],
+      [500, 300],
+    ];
+    const wood: [number, number][] = [
+      [600, 0],
+      [800, 0],
+      [800, 200],
+      [600, 0],
+    ];
+    const { roads, woods, far } = makeRoutePack(
+      "Walk",
+      corner,
+      mapOf(
+        { points: line, tags: road },
+        { points: line, tags: { highway: "service" } },
+        { points: line, tags: path },
+        { points: wood, tags: { natural: "wood" } },
+        { points: line.map(([x, y]) => [x + 500, y]), tags: road },
+      ),
+    );
+    expect([roads, woods]).toEqual([[], []]);
+    expect(far?.roads).toEqual([[500, -100, 500, 300, 500, 300, 500, -100]]);
+    expect(far?.paths).toHaveLength(1);
+    expect(far?.woods).toHaveLength(1);
+  });
+
+  it("gives roads room before paths, and stays small", () => {
+    const ways = Array.from({ length: 1200 }, (_, i) => ({
+      points: [
+        [550 + (i % 40) * 5, i],
+        [553 + (i % 40) * 5, i + 0.5],
+      ] as [number, number][],
+      tags: i % 2 ? road : path,
+    }));
+    const { far } = makeRoutePack("Walk", corner, mapOf(...ways));
+    const points = 2 * ((far?.roads.length ?? 0) + (far?.paths.length ?? 0));
+    expect(points).toBeLessThanOrEqual(MAX_FAR_POINTS);
+    expect(far?.roads.length).toBeGreaterThan(far?.paths.length ?? 0);
+  });
+});
 
 describe("route pack", () => {
   it("reads tracks and routes in whole metres from the start", () => {

@@ -9,6 +9,8 @@ class SavedRoutes {
     private const MOST_DECLINED = 20;
     private const ROUTE_KEY = "route";
     private const RELIEF_KEY = "relief";
+    private const FAR_KEY = "far";
+    private const FAR_LAYERS = ["far_roads", "far_paths", "far_streams", "far_water", "far_woods"] as Array<String>;
     private const RELIEF_LAYERS = ["contours", "mainContours", "cliffs", "places"] as Array<String>;
     private const OLD_ID = "";
     private const SAME_METRES = 2;
@@ -31,10 +33,8 @@ class SavedRoutes {
         if (data == null) {
             return null;
         }
-        var relief = Application.Storage.getValue(RELIEF_KEY + id) as PackData?;
-        if (relief != null) {
-            moveRelief(relief, data);
-        }
+        addSaved(RELIEF_KEY + id, RELIEF_LAYERS, data);
+        addSaved(FAR_KEY + id, FAR_LAYERS, data);
         return new RoutePack(data);
     }
 
@@ -60,12 +60,15 @@ class SavedRoutes {
 
     function add(id as String, data as PackData) as Boolean {
         var route = describe(id, data);
-        var relief = {} as PackData;
-        moveRelief(data, relief);
+        var relief = takeLayers(data, RELIEF_LAYERS);
+        var far = takeLayers(data, FAR_LAYERS);
         try {
             write(ROUTE_KEY + id, data);
             if (relief.size() > 0) {
                 write(RELIEF_KEY + id, relief);
+            }
+            if (far.size() > 0) {
+                write(FAR_KEY + id, far);
             }
             saveList(([route] as Array<SavedRoute>).addAll(list) as Array<SavedRoute>);
         } catch (error instanceof Lang.StorageFullException) {
@@ -117,14 +120,26 @@ class SavedRoutes {
         erase(id);
     }
 
-    private function moveRelief(from as PackData, to as PackData) as Void {
-        for (var i = 0; i < RELIEF_LAYERS.size(); i++) {
-            var layer = from[RELIEF_LAYERS[i]];
+    private function addSaved(key as String, layers as Array<String>, data as PackData) as Void {
+        var saved = Application.Storage.getValue(key) as PackData?;
+        for (var i = 0; saved != null && i < layers.size(); i++) {
+            var layer = saved[layers[i]];
             if (layer != null) {
-                to[RELIEF_LAYERS[i]] = layer;
-                from.remove(RELIEF_LAYERS[i]);
+                data[layers[i]] = layer;
             }
         }
+    }
+
+    private function takeLayers(data as PackData, layers as Array<String>) as PackData {
+        var taken = {} as PackData;
+        for (var i = 0; i < layers.size(); i++) {
+            var layer = data[layers[i]];
+            if (layer != null) {
+                taken[layers[i]] = layer;
+                data.remove(layers[i]);
+            }
+        }
+        return taken;
     }
 
     private function write(key as String, data as PackData) as Void {
@@ -134,6 +149,7 @@ class SavedRoutes {
     private function erase(id as String) as Void {
         Application.Storage.deleteValue(ROUTE_KEY + id);
         Application.Storage.deleteValue(RELIEF_KEY + id);
+        Application.Storage.deleteValue(FAR_KEY + id);
     }
 
     private function hasOldCopyOf(route as SavedRoute) as Boolean {

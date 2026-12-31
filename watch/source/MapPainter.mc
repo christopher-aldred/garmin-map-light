@@ -56,15 +56,28 @@ class MapPainter {
         _maxY = middleMapY + reachY;
     }
 
-    function drawMap(pack as RoutePack, bold as Boolean, dashed as Boolean) as Void {
+    function drawMap(pack as RoutePack, bold as Boolean, close as Boolean) as Void {
+        var thin = bold ? 3 : 2;
+        var wide = bold ? 7 : 4;
+        if (!close) {
+            fillLayer(pack.farWoods, Theme.wood);
+        }
         fillLayer(pack.woods, Theme.wood);
         if (Layout.SHOWS_RELIEF) {
             drawContours(pack, bold);
         }
-        drawLayer(pack.streams, Theme.stream, bold ? 3 : 2, false);
+        if (!close) {
+            drawLayer(pack.farStreams, Theme.stream, thin, false);
+            fillLayer(pack.farWater, Theme.water);
+        }
+        drawLayer(pack.streams, Theme.stream, thin, false);
         fillLayer(pack.water, Theme.water);
-        drawLayer(pack.roads, Theme.road, bold ? 7 : 4, false);
-        drawLayer(pack.paths, Theme.path, bold ? 3 : 2, dashed);
+        if (!close) {
+            drawLayer(pack.farRoads, Theme.road, wide, false);
+            drawLayer(pack.farPaths, Theme.path, thin, false);
+        }
+        drawLayer(pack.roads, Theme.road, wide, false);
+        drawLayer(pack.paths, Theme.path, thin, close);
         if (Layout.SHOWS_RELIEF) {
             drawCliffs(pack.cliffs, bold);
         }

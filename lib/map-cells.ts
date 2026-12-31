@@ -11,7 +11,8 @@ const MAX_CELLS = 48;
 const LOADS_AT_ONCE = 4;
 const MAX_SPLITS = 3;
 
-export function cellsAround(points: LatLon[], margin: number): Box[] {
+export function cellsAround(points: LatLon[], margins: number[]): Box[] {
+  const [margin, ...narrower] = margins;
   const cells = new Map<string, Box>();
   const latMargin = margin / METRES_PER_DEGREE;
   const lonMargin = latMargin / Math.cos((points[0].lat * Math.PI) / 180);
@@ -46,6 +47,8 @@ export function cellsAround(points: LatLon[], margin: number): Box[] {
         lon: from.lon + ((to.lon - from.lon) * step) / steps,
       });
   }
+  if (cells.size > MAX_CELLS && narrower.length)
+    return cellsAround(points, narrower);
   if (cells.size > MAX_CELLS)
     throw new Error(
       "This route covers too much ground. Split it into shorter ones.",
@@ -78,8 +81,11 @@ async function loadSplitting(
 
 export function makeMapStore(load: LoadBox) {
   const loaded = new Map<string, OsmElement[]>();
-  return async (points: LatLon[], margin: number): Promise<OsmElement[]> => {
-    const cells = cellsAround(points, margin).map((box) => ({
+  return async (
+    points: LatLon[],
+    ...margins: number[]
+  ): Promise<OsmElement[]> => {
+    const cells = cellsAround(points, margins).map((box) => ({
       box,
       key: `${box.west},${box.south}`,
     }));

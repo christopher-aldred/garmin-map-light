@@ -12,7 +12,7 @@ typedef RouteScreen as interface { function onRouteLoaded() as Void; };
 
 class RouteStore {
     private const WATCH_FULL = 507;
-    private const POLL_MILLIS = 10000;
+    private const POLL_MILLIS = 5000;
     private const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private const CODE_LENGTH = 8;
     private const CODE_KEY = "code";
@@ -288,7 +288,7 @@ class RouteStore {
             :method => Communications.HTTP_REQUEST_METHOD_GET,
             :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON
         };
-        var asked = {"part" => _part} as Dictionary<Object, Object>;
+        var asked = {"part" => _part, "far" => 1} as Dictionary<Object, Object>;
         if (Layout.SHOWS_RELIEF) {
             asked["relief"] = 1;
         }

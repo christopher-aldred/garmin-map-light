@@ -10,6 +10,7 @@ import type { Place } from "../lib/journey.js";
 import {
   lineLength,
   makeRoutePack,
+  FAR_MARGIN,
   MARGIN,
   readGpx,
   routeName,
@@ -97,7 +98,7 @@ async function startOnWatch(id: string, name: string, sport: Sport) {
   if (!response.ok) throw new Error((await response.json()).error);
   await showRoutes();
   say(
-    `Open Map Nav on your watch, near your phone. ${name} starts by itself within about 10 seconds.`,
+    `Open Map Nav on your watch, near your phone. ${name} starts by itself within about 5 seconds.`,
   );
 }
 
@@ -181,7 +182,7 @@ async function showRoutes() {
 async function send(name: string, points: LatLon[], live = false) {
   await showStep("Getting the map…");
   const [elements, heights] = await Promise.all([
-    cachedMap(points, MARGIN),
+    cachedMap(points, FAR_MARGIN, MARGIN),
     loadHeights(points),
   ]);
   await showStep("Drawing your map…");

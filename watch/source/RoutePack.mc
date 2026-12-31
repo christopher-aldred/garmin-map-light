@@ -17,6 +17,11 @@ class RoutePack {
     var streams as Layer;
     var water as Layer;
     var woods as Layer;
+    var farRoads as Layer;
+    var farPaths as Layer;
+    var farStreams as Layer;
+    var farWater as Layer;
+    var farWoods as Layer;
     var contours as Layer;
     var mainContours as Layer;
     var cliffs as Layer;
@@ -33,6 +38,11 @@ class RoutePack {
         streams = data["streams"] as Layer;
         water = data["water"] as Layer;
         woods = data["woods"] as Layer;
+        farRoads = optionalLayer(data["far_roads"] as Layer?);
+        farPaths = optionalLayer(data["far_paths"] as Layer?);
+        farStreams = optionalLayer(data["far_streams"] as Layer?);
+        farWater = optionalLayer(data["far_water"] as Layer?);
+        farWoods = optionalLayer(data["far_woods"] as Layer?);
         contours = optionalLayer(data["contours"] as Layer?);
         mainContours = optionalLayer(data["mainContours"] as Layer?);
         cliffs = optionalLayer(data["cliffs"] as Layer?);

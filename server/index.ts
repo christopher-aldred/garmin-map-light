@@ -59,7 +59,7 @@ const callerOf = (request: Request, server: Bun.Server<undefined>) =>
 
 Bun.serve({
   port: Number(Bun.env.PORT ?? 3000),
-  maxRequestBodySize: 130_000,
+  maxRequestBodySize: 160_000,
   routes: {
     "/": page(PAGE, "text/html"),
     "/style.css": page(STYLE, "text/css"),

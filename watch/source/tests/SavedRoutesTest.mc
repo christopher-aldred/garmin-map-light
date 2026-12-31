@@ -50,7 +50,7 @@ function keepsTheRouteFromBeforeTheListUntilItsReloaded(logger as Logger) as Boo
 }
 
 (:test)
-function keepsContoursApartAndRemovesThemWithTheRoute(logger as Logger) as Boolean {
+function keepsExtrasApartAndRemovesThemWithTheRoute(logger as Logger) as Boolean {
     Application.Storage.clearValues();
     var pack = makePack("Hill");
     var layers = ["roads", "paths", "streams", "water", "woods"] as Array<String>;
@@ -63,6 +63,7 @@ function keepsContoursApartAndRemovesThemWithTheRoute(logger as Logger) as Boole
     pack["mainContours"] = [] as Layer;
     pack["cliffs"] = [[1, 1, 6, 6, 1, 1, 6, 6]] as Layer;
     pack["places"] = [0, 7, 8] as Line;
+    pack["far_roads"] = [[2, 2, 9, 9, 2, 2, 9, 9]] as Layer;
     var routes = new SavedRoutes();
     routes.add("a", pack);
     var stored = Application.Storage.getValue("routea") as PackData;
@@ -71,8 +72,12 @@ function keepsContoursApartAndRemovesThemWithTheRoute(logger as Logger) as Boole
     Test.assertEqual(opened.contours.size(), 1);
     Test.assertEqual(opened.cliffs[0][0], 1);
     Test.assertEqual(opened.places[1], 7);
+    Test.assert(stored["far_roads"] == null);
+    Test.assertEqual(opened.farRoads[0][0], 2);
+    Test.assertEqual(opened.farWoods.size(), 0);
     routes.remove("a");
     Test.assert(Application.Storage.getValue("reliefa") == null);
+    Test.assert(Application.Storage.getValue("fara") == null);
     return true;
 }
 

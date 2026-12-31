@@ -26,14 +26,21 @@ export type RoutePack = {
   streams: number[][];
   water: number[][];
   woods: number[][];
+  far?: Layers;
   relief?: Relief;
 };
 
-const LAYERS = ["roads", "paths", "streams", "water", "woods"] as const;
-type Layers = Pick<RoutePack, (typeof LAYERS)[number]>;
+export const LAYERS = ["roads", "paths", "streams", "water", "woods"] as const;
+type LayerName = (typeof LAYERS)[number];
+export type Layers = Record<LayerName, number[][]>;
+type Piece = { layer: LayerName; farRank: number; chunks: number[][] };
 
 const METRES_PER_DEGREE = 111195;
 export const MARGIN = 300;
+export const FAR_MARGIN = 700;
+export const MAX_FAR_POINTS = 1500;
+const FAR_TOLERANCE = 10;
+const NEVER_FAR = Infinity;
 export const MAX_POINTS = 1800;
 export const MAX_POLYGON_POINTS = 60;
 const DETAIL_STEPS: [number, number][] = [
@@ -61,7 +68,8 @@ export const ROADS = new Set(
     " ",
   ),
 );
-const STREAMS = new Set(["river", "stream", "canal"]);
+const SIDE_STREETS = new Set(["residential", "living_street", "road"]);
+const RIVERS = new Set(["river", "canal"]);
 const PAVEMENTS = new Set(["sidewalk", "crossing", "traffic_island"]);
 const SHORT_WAYS = new Set([
   "link",
@@ -428,18 +436,19 @@ function simplifyRoute(line: Point[], tolerance: number): Point[] {
     : simplifyRoute(line, tolerance * 1.5);
 }
 
+const emptyLayers = (): Layers => ({
+  roads: [],
+  paths: [],
+  streams: [],
+  water: [],
+  woods: [],
+});
+
 const fits = (pack: RoutePack) =>
   countPoints(pack) <= MAX_POINTS && storedBytes(pack) <= MAX_STORED_BYTES;
 
 function keepNearest(pack: RoutePack, route: Point[]): RoutePack {
-  const layers: Layers = {
-    roads: [],
-    paths: [],
-    streams: [],
-    water: [],
-    woods: [],
-  };
-  const kept: RoutePack = { ...pack, ...layers };
+  const kept: RoutePack = { ...pack, ...emptyLayers() };
   let points = countPoints(kept);
   let bytes = storedBytes(kept);
   const pieces = LAYERS.flatMap((layer) =>
@@ -452,6 +461,81 @@ function keepNearest(pack: RoutePack, route: Point[]): RoutePack {
     kept[layer].push(line);
   }
   return kept;
+}
+
+function gapToRoute(line: number[], route: Point[]): number {
+  const points = pointsOf(line);
+  return route.reduce(
+    (gap, point) => Math.min(gap, nearestOnLine(point, points).off),
+    offRoute(line, route),
+  );
+}
+
+const pointsOf = (line: number[]): Point[] =>
+  Array.from({ length: (line.length - BOUNDS_LENGTH) / 2 }, (_, i) => [
+    line[BOUNDS_LENGTH + i * 2],
+    line[BOUNDS_LENGTH + i * 2 + 1],
+  ]);
+
+function joinLeftOver(chunks: number[][], kept: Set<number[]>): Point[][] {
+  const lines: Point[][] = [];
+  let isJoined = false;
+  for (const chunk of chunks) {
+    const isLeft = !kept.has(chunk);
+    if (isLeft && isJoined)
+      lines[lines.length - 1].push(...pointsOf(chunk).slice(1));
+    else if (isLeft) lines.push(pointsOf(chunk));
+    isJoined = isLeft;
+  }
+  return lines;
+}
+
+function around({ minX, minY, maxX, maxY }: Bounds, outer: Bounds): Bounds[] {
+  return [
+    { ...outer, maxY: minY },
+    { ...outer, minY: maxY },
+    { minX: outer.minX, minY, maxX: minX, maxY },
+    { minX: maxX, minY, maxX: outer.maxX, maxY },
+  ];
+}
+
+function pickFar(
+  pieces: Piece[],
+  polygons: { layer: LayerName; line: number[] }[],
+  pack: RoutePack,
+  route: Point[],
+): Layers {
+  const kept = new Set(LAYERS.flatMap((layer) => pack[layer]));
+  const lines = pieces
+    .filter(({ farRank }) => farRank < NEVER_FAR)
+    .flatMap(({ layer, farRank, chunks }) =>
+      joinLeftOver(chunks, kept)
+        .flatMap((line) => chunkLine(line, FAR_TOLERANCE))
+        .map((line) => ({
+          layer,
+          line,
+          farRank,
+          off: gapToRoute(line, route),
+        })),
+    )
+    .filter(({ off }) => off <= FAR_MARGIN);
+  const areas = polygons.map((polygon) => ({
+    ...polygon,
+    farRank: 0,
+    off: gapToRoute(polygon.line, route),
+  }));
+  const far = emptyLayers();
+  let points = 0;
+  let bytes = 0;
+  for (const { layer, line } of [...areas, ...lines].sort(
+    (a, b) => a.farRank - b.farRank || a.off - b.off,
+  )) {
+    points += countLayerPoints([line]);
+    bytes += layerBytes([line]);
+    if (points > MAX_FAR_POINTS || bytes > MAX_STORED_BYTES) break;
+    far[layer].push(line);
+  }
+  return far;
 }
 
 export function offRoute(line: number[], route: Point[]): number {
@@ -577,12 +661,14 @@ export function makeRoutePack(
   const fullRoute = gpx.map(toMetres);
   const xs = fullRoute.map(([x]) => x);
   const ys = fullRoute.map(([, y]) => y);
-  const bounds = {
-    minX: Math.min(...xs) - MARGIN,
-    minY: Math.min(...ys) - MARGIN,
-    maxX: Math.max(...xs) + MARGIN,
-    maxY: Math.max(...ys) + MARGIN,
-  };
+  const boundsWithin = (margin: number): Bounds => ({
+    minX: Math.min(...xs) - margin,
+    minY: Math.min(...ys) - margin,
+    maxX: Math.max(...xs) + margin,
+    maxY: Math.max(...ys) + margin,
+  });
+  const bounds = boundsWithin(MARGIN);
+  const farBounds = boundsWithin(FAR_MARGIN);
 
   const outline = simplify(fullRoute, 10);
 
@@ -630,51 +716,79 @@ export function makeRoutePack(
     !ids.some((id, i) => followed.has(id) && followed.has(ids[i + 1]));
   const shown = ways.filter((way) => !isHidden(way));
 
-  const layersAt = (
-    route: Point[],
-    tolerance: number,
-    reach: number,
-  ): Layers => {
-    const lines = (wanted: (tags: Record<string, string>) => boolean) =>
+  const piecesAt = (route: Point[], tolerance: number): Piece[] => {
+    const pieces = (
+      layer: LayerName,
+      farRank: number,
+      wanted: (tags: Record<string, string>) => boolean,
+    ) =>
       joinWays(
         shown.filter(({ tags }) => wanted(tags)).map(({ nodes: ids }) => ids),
       )
         .map((ids) => simplifyAlong(ids, nodes, followed, route, tolerance))
-        .flatMap((line) => clipLine(line, bounds).flatMap(cutLine))
-        .filter((line) => offRoute(line, outline) <= reach);
-    const polygons = (wanted: (tags: Record<string, string>) => boolean) =>
-      closed
-        .filter(({ tags }) => wanted(tags))
-        .flatMap(({ line }) => packPolygon(line, bounds, tolerance * 2));
-    return {
-      roads: lines((tags) => ROADS.has(tags.highway)),
-      paths: lines((tags) => PATHS.has(tags.highway)),
-      streams: lines((tags) => STREAMS.has(tags.waterway)),
-      water: polygons(isWater),
-      woods: polygons(isWood),
-    };
+        .flatMap((line) => clipLine(line, farBounds))
+        .map((line) => ({ layer, farRank, chunks: cutLine(line) }));
+    const isSideStreet = ({ highway }: Record<string, string>) =>
+      SIDE_STREETS.has(highway);
+    const isService = ({ highway }: Record<string, string>) =>
+      highway === "service";
+    const isThroughRoad = (tags: Record<string, string>) =>
+      ROADS.has(tags.highway) && !isSideStreet(tags) && !isService(tags);
+    return [
+      ...pieces("roads", 0, isThroughRoad),
+      ...pieces("roads", 1, isSideStreet),
+      ...pieces("roads", NEVER_FAR, isService),
+      ...pieces("paths", 2, (tags) => PATHS.has(tags.highway)),
+      ...pieces("streams", 0, (tags) => RIVERS.has(tags.waterway)),
+      ...pieces("streams", 2, (tags) => tags.waterway === "stream"),
+    ];
   };
 
-  const packAt = (tolerance: number, reach: number): RoutePack => {
+  const polygonsIn = (areaBounds: Bounds, tolerance: number) => {
+    const polygons = (
+      layer: LayerName,
+      wanted: (tags: Record<string, string>) => boolean,
+    ) =>
+      closed
+        .filter(({ tags }) => wanted(tags))
+        .flatMap(({ line }) => packPolygon(line, areaBounds, tolerance))
+        .map((line) => ({ layer, line }));
+    return [...polygons("water", isWater), ...polygons("woods", isWood)];
+  };
+
+  const packAt = (tolerance: number, reach: number) => {
     const route = simplifyRoute(fullRoute, Math.min(tolerance, 4)).map(
       ([x, y]): Point => [Math.round(x), Math.round(y)],
     );
-    return {
+    const pieces = piecesAt(route, tolerance);
+    const layers = emptyLayers();
+    for (const { layer, chunks } of pieces)
+      layers[layer].push(
+        ...chunks.filter((line) => offRoute(line, outline) <= reach),
+      );
+    for (const { layer, line } of polygonsIn(bounds, tolerance * 2))
+      layers[layer].push(line);
+    const pack: RoutePack = {
       name,
       origin: [Math.round(origin.lat * 1e6), Math.round(origin.lon * 1e6)],
       route: route.flat(),
       turns: findTurns(route, ways),
       heights,
-      ...layersAt(route, tolerance, reach),
+      ...layers,
     };
+    return { pack, pieces };
   };
 
-  let pack = packAt(...DETAIL_STEPS[0]);
+  let { pack, pieces } = packAt(...DETAIL_STEPS[0]);
   for (const step of DETAIL_STEPS.slice(1))
-    if (!fits(pack)) pack = packAt(...step);
+    if (!fits(pack)) ({ pack, pieces } = packAt(...step));
   if (!fits(pack)) pack = keepNearest(pack, outline);
-  if (fits(pack)) return pack;
-  throw new Error(
-    "This route is too long for the watch. Split it into shorter ones.",
+  if (!fits(pack))
+    throw new Error(
+      "This route is too long for the watch. Split it into shorter ones.",
+    );
+  const farAreas = around(bounds, farBounds).flatMap((strip) =>
+    polygonsIn(strip, FAR_TOLERANCE),
   );
+  return { ...pack, far: pickFar(pieces, farAreas, pack, outline) };
 }

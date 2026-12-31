@@ -1,5 +1,5 @@
 import type { Relief } from "./relief.js";
-import type { RoutePack } from "./route-pack.js";
+import type { Layers, RoutePack } from "./route-pack.js";
 
 export const MAX_STORED_BYTES = 30_000;
 const MAX_HEIGHTS = 200;
@@ -14,6 +14,17 @@ const isNumbers = (value: unknown): value is number[] =>
 const isLayer = (value: unknown): value is number[][] =>
   Array.isArray(value) &&
   value.every((line) => isNumbers(line) && line.length % 2 === 0);
+
+function readLayers(value: unknown): Layers | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { roads, paths, streams, water, woods } = value as Record<
+    string,
+    unknown
+  >;
+  if (!isLayer(roads) || !isLayer(paths) || !isLayer(streams)) return null;
+  if (!isLayer(water) || !isLayer(woods)) return null;
+  return { roads, paths, streams, water, woods };
+}
 
 function readRelief(value: unknown): Relief | null {
   if (typeof value !== "object" || value === null) return null;
@@ -37,11 +48,7 @@ export function readStoredRoute(value: unknown): RoutePack | null {
     route,
     turns,
     heights = [],
-    roads,
-    paths,
-    streams,
-    water,
-    woods,
+    far,
     relief,
   } = value as Record<string, unknown>;
   if (typeof name !== "string" || !name || name.length > 40) return null;
@@ -49,22 +56,19 @@ export function readStoredRoute(value: unknown): RoutePack | null {
   if (!isNumbers(route) || route.length < 4 || route.length % 2) return null;
   if (!isNumbers(turns) || turns.length % 3) return null;
   if (!isNumbers(heights) || heights.length > MAX_HEIGHTS) return null;
-  if (!isLayer(roads) || !isLayer(paths) || !isLayer(streams)) return null;
-  if (!isLayer(water) || !isLayer(woods)) return null;
-  const checked = relief === undefined ? undefined : readRelief(relief);
-  if (checked === null) return null;
+  const layers = readLayers(value);
+  const checkedFar = far === undefined ? undefined : readLayers(far);
+  const checkedRelief = relief === undefined ? undefined : readRelief(relief);
+  if (!layers || checkedFar === null || checkedRelief === null) return null;
   return {
     name,
     origin: [origin[0], origin[1]],
     route,
     turns,
     heights,
-    roads,
-    paths,
-    streams,
-    water,
-    woods,
-    ...(checked && { relief: checked }),
+    ...layers,
+    ...(checkedFar && { far: checkedFar }),
+    ...(checkedRelief && { relief: checkedRelief }),
   };
 }
 

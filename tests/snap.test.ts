@@ -219,7 +219,7 @@ describe("loading the map in squares", () => {
     });
     const route = [start, { lat: 53.05, lon: -1.595 }];
     expect(await store(route, 100)).toHaveLength(1);
-    expect(boxes).toHaveLength(cellsAround(route, 100).length);
+    expect(boxes).toHaveLength(cellsAround(route, [100]).length);
     const before = boxes.length;
     await store(route, 100);
     expect(boxes).toHaveLength(before);
@@ -235,7 +235,10 @@ describe("loading the map in squares", () => {
     );
     const elements = await store([{ lat: 53.01, lon: -1.605 }], 100);
     expect(elements).toHaveLength(4);
-    expect(() => cellsAround([start, { lat: 55, lon: 2 }], 100)).toThrow(
+    expect(cellsAround([start], [50_000, 100])).toEqual(
+      cellsAround([start], [100]),
+    );
+    expect(() => cellsAround([start, { lat: 55, lon: 2 }], [100])).toThrow(
       "too much ground",
     );
   });
