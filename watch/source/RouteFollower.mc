@@ -48,11 +48,11 @@ class RouteFollower {
     var wrongWay as Boolean = false;
     var match as RouteMatch = new RouteMatch();
     var turnIndex as Number = 0;
-    var joinedAt as Float = 0.0;
-    var furthest as Float = 0.0;
 
     private var _turns as Line;
     private var _lookAhead as Float;
+    private var _joinedAt as Float = 0.0;
+    private var _furthest as Float = 0.0;
     private var _nearest as RouteMatch = new RouteMatch();
     private var _likeliest as RouteMatch = new RouteMatch();
     private var _backMetres as Float = 0.0;
@@ -78,17 +78,6 @@ class RouteFollower {
         }
         _farFixes = 0;
         return rejoin(x, y);
-    }
-
-    function resumeFrom(along as Float, start as Float) as Void {
-        var place = line.pointAt(along);
-        match.along = along;
-        match.x = place[0];
-        match.y = place[1];
-        furthest = along;
-        joinedAt = start;
-        joined = true;
-        turnIndex = findNextTurn();
     }
 
     function hasTurn() as Boolean {
@@ -128,8 +117,8 @@ class RouteFollower {
         _strayFixes = 0;
         var turnedRound = noticeWrongWay(near.along - match.along);
         match = near;
-        if (match.along > furthest) {
-            furthest = match.along;
+        if (match.along > _furthest) {
+            _furthest = match.along;
         }
         var event = checkProgress();
         if (arrived) {
@@ -168,11 +157,11 @@ class RouteFollower {
         }
         var wasJoined = joined;
         if (!wasJoined) {
-            joinedAt = match.along;
+            _joinedAt = match.along;
         }
         joined = true;
         onRoute = true;
-        furthest = match.along;
+        _furthest = match.along;
         _strayFixes = 0;
         var event = checkProgress();
         if (wasJoined && event == EVENT_NONE) {
@@ -182,18 +171,18 @@ class RouteFollower {
     }
 
     private function findPlace(x as Float, y as Float) as RouteMatch {
-        var from = line.findSegment(furthest - LOOK_BACK);
+        var from = line.findSegment(_furthest - LOOK_BACK);
         search(x, y, 2, line.length, from);
         var near = _likeliest.off <= BACK_ON_METRES ? _likeliest : _nearest;
         if (!skipsToFinish(near.along, x, y)) {
             return near;
         }
-        search(x, y, from, furthest + _lookAhead, from);
+        search(x, y, from, _furthest + _lookAhead, from);
         return _nearest;
     }
 
     private function skipsToFinish(along as Float, x as Float, y as Float) as Boolean {
-        return along > line.length - _lookAhead && along - furthest > line.length / 2 && isNear(furthest, x, y);
+        return along > line.length - _lookAhead && along - _furthest > line.length / 2 && isNear(_furthest, x, y);
     }
 
     private function isNear(along as Float, x as Float, y as Float) as Boolean {
@@ -202,13 +191,13 @@ class RouteFollower {
     }
 
     private function hasOnlyReachedTheStart() as Boolean {
-        return match.along - joinedAt < least(FOLLOWED_METRES, line.length / 3) && isNear(0.0, match.x, match.y);
+        return match.along - _joinedAt < least(FOLLOWED_METRES, line.length / 3) && isNear(0.0, match.x, match.y);
     }
 
     private function startAgain() as Void {
         joined = false;
         onRoute = false;
-        furthest = 0.0;
+        _furthest = 0.0;
         _soonAlerted = -1;
         _nowAlerted = -1;
         forgetWrongWay();
@@ -260,7 +249,7 @@ class RouteFollower {
         var points = line.points;
         var starts = line.starts;
         var size = points.size();
-        var reached = furthest;
+        var furthest = _furthest;
         var nearestSquare = 1000000000000.0;
         var nearestEnd = from;
         var nearestShare = 0.0;
@@ -298,7 +287,7 @@ class RouteFollower {
                     nearestShare = share;
                 }
                 if (square < likeliestSquare && i >= inOrderFrom) {
-                    var ahead = start + share * length - reached;
+                    var ahead = start + share * length - furthest;
                     var cost = Math.sqrt(square).toFloat() + (ahead < 0 ? -ahead * BACKWARD_COST : ahead * FORWARD_COST);
                     if (cost < likeliestCost) {
                         likeliestCost = cost;

@@ -5,36 +5,15 @@ import Toybox.WatchUi;
 
 module WalkStarter {
     const SPORT_KEY = "sport";
-    var current as Walk?;
 
     function start(store as RouteStore, route as SavedRoute, sport as Activity.Sport) as Boolean {
-        return open(store, route, sport, null);
-    }
-
-    function resume(store as RouteStore, route as SavedRoute, paused as PausedState) as Boolean {
-        return open(store, route, paused["sport"] as Activity.Sport, paused);
-    }
-
-    function keepForLater() as Void {
-        var walk = current;
-        if (Layout.RESUMES && walk != null) {
-            walk.pause();
-        }
-    }
-
-    function open(store as RouteStore, route as SavedRoute, sport as Activity.Sport, paused as PausedState?) as Boolean {
         store.cancel();
         var pack = store.saved.open(route);
         if (pack == null) {
             return false;
         }
         Application.Storage.setValue(SPORT_KEY, sport as Number);
-        var id = route["id"] as String;
-        var walk = new Walk(pack, id, sport, paused);
-        current = walk;
-        if (paused == null) {
-            PausedWalk.forget(id);
-        }
+        var walk = new Walk(pack, sport);
         WatchUi.switchToView(walk.view, new MapDelegate(walk.view, walk), WatchUi.SLIDE_LEFT);
         return true;
     }

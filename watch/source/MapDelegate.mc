@@ -69,9 +69,6 @@ class MapDelegate extends WatchUi.BehaviorDelegate {
     private function askToFinish() as Void {
         var menu = new WatchUi.Menu2({:title => Rez.Strings.EndWalk});
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.KeepGoing, null, :keepGoing, null));
-        if (Layout.RESUMES) {
-            menu.addItem(new WatchUi.MenuItem(Rez.Strings.ResumeLater, null, :resumeLater, null));
-        }
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.SaveAndExit, null, :save, null));
         menu.addItem(new WatchUi.MenuItem(Rez.Strings.DiscardAndExit, null, :discard, null));
         WatchUi.pushView(menu, new EndWalkDelegate(_walk), WatchUi.SLIDE_UP);
@@ -93,8 +90,6 @@ class EndWalkDelegate extends WatchUi.Menu2InputDelegate {
         }
         if (item.getId() == :save) {
             _walk.save();
-        } else if (item.getId() == :resumeLater) {
-            _walk.pause();
         } else {
             _walk.discard();
         }

@@ -55,7 +55,7 @@ class MapView extends WatchUi.View {
     private var _timer as Timer.Timer = new Timer.Timer();
     private var _offbeatTimer as Timer.Timer = new Timer.Timer();
 
-    function initialize(pack as RoutePack, follower as RouteFollower, dataScreens as DataScreens) {
+    function initialize(pack as RoutePack, follower as RouteFollower, showSpeed as Boolean) {
         View.initialize();
         _pack = pack;
         _follower = follower;
@@ -63,7 +63,7 @@ class MapView extends WatchUi.View {
         _hints = new DirectionHints(follower.line);
         _corners = new CornerGuide(follower);
         _icons = new PlaceIcons(pack.places);
-        _dataScreens = dataScreens;
+        _dataScreens = new DataScreens(follower, pack.heights, showSpeed);
         _pixels = System.getDeviceSettings().screenWidth.toFloat();
         _canvas = Layout.SPINS_MAP ? makeCanvas() : null;
     }
