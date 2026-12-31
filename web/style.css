@@ -120,6 +120,24 @@ input {
   padding: 0;
   place-items: center;
 }
+.field [aria-busy="true"] {
+  opacity: 1;
+}
+.field [aria-busy="true"] svg {
+  display: none;
+}
+.field [aria-busy="true"]::before {
+  margin: 0;
+  border-color: #fff5;
+  border-top-color: #fff;
+}
+#progress {
+  margin: 8px 0 0;
+  color: var(--muted);
+}
+#progress:empty {
+  display: none;
+}
 main svg {
   flex: none;
   width: 20px;

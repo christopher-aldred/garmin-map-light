@@ -209,8 +209,10 @@ async function send(name: string, points: LatLon[], live = false) {
   return { id: String(id), ready };
 }
 
-const sayWhatFailed = (error: unknown) =>
-  say(error instanceof Error ? error.message : "Something went wrong.");
+const problemWith = (error: unknown) =>
+  error instanceof Error ? error.message : "Something went wrong.";
+
+const sayWhatFailed = (error: unknown) => say(problemWith(error));
 
 async function showWork(button: HTMLButtonElement, work: () => Promise<void>) {
   const status = find("#status");
@@ -317,21 +319,36 @@ find("#edit").addEventListener("click", draw);
 
 find("#notice button").addEventListener("click", () => say(""));
 placeInput.addEventListener("input", () => {
+  find("#progress").textContent = "";
   if (!placeInput.value) foundList.replaceChildren();
 });
+
+async function search() {
+  const button = find<HTMLButtonElement>("#go button");
+  const progress = find("#progress");
+  say("");
+  foundList.replaceChildren();
+  button.disabled = true;
+  button.ariaBusy = "true";
+  try {
+    progress.textContent = "Finding you…";
+    const here = await findMe();
+    progress.textContent = "Searching…";
+    const places = await searchPlaces(placeInput.value.trim(), here);
+    foundList.replaceChildren(...places.map((place) => placeItem(place, here)));
+    progress.textContent = "";
+  } catch (error) {
+    progress.textContent = problemWith(error);
+  } finally {
+    button.ariaBusy = "false";
+    button.disabled = false;
+  }
+}
 
 goForm.addEventListener("submit", (event) => {
   event.preventDefault();
   placeInput.blur();
-  void showWork(find<HTMLButtonElement>("#go button"), async () => {
-    foundList.replaceChildren();
-    say("Finding you…");
-    const here = await findMe();
-    say("Searching…");
-    const places = await searchPlaces(placeInput.value.trim(), here);
-    foundList.replaceChildren(...places.map((place) => placeItem(place, here)));
-    say("");
-  });
+  void search();
 });
 
 fileInput.addEventListener("change", async () => {
